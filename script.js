@@ -1587,11 +1587,9 @@
                 // Update stroke color and thickness
                 if (originalStroke && originalStroke !== "none") {
                     shape.style.setProperty("stroke", galleryColor, "important");
-                    const style = galleryStrokeStyleDefinitions[activeGalleryStrokeStyle] ||
-                        galleryStrokeStyleDefinitions.default;
                     shape.style.setProperty(
                         "stroke-width",
-                        String(Number((stroke * (style.multiplier || 1)).toFixed(3))) + "px",
+                        String(Number(stroke.toFixed(3))) + "px",
                         "important"
                     );
                 }
