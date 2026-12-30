@@ -1480,78 +1480,66 @@
     // ========================================================================
     // 5. GLOBAL ICON CUSTOMIZATION (LIVE PREVIEW IN GALLERY)
     // ========================================================================
-    let activeGalleryStrokeStyle = "default";
-
-    const galleryStrokeStyleDefinitions = {
-        default: { label: "Default", multiplier: 1 },
-        bold: { label: "Bold", multiplier: 1.6 },
-        thin: { label: "Thin", multiplier: 0.65 },
-        rounded: { label: "Rounded", linecap: "round", linejoin: "round" },
-        dashed: { label: "Dashed", dasharray: "5 3" },
-        dotted: { label: "Dotted", dasharray: "0.1 3", linecap: "round" }
-    };
+    let activeGalleryStrokeStyle = "line";
+    const galleryStyleNames = ["line","glyph","colored-outline","flat","gradient","duotone","isometric","doodle","rounded","sticker","three-d","animated","filled-outline","pixel","neon","glassmorphism"];
+    const galleryStylePalette = ["#2563eb","#ec4899","#f59e0b","#8b5cf6","#14b8a6"];
 
     function applyGalleryStrokeStyleToElement(svg) {
         if (!svg) return;
-        const style = galleryStrokeStyleDefinitions[activeGalleryStrokeStyle] ||
-            galleryStrokeStyleDefinitions.default;
-        svg.querySelectorAll("[stroke]").forEach(shape => {
-            if ((shape.getAttribute("stroke") || "").trim().toLowerCase() === "none") return;
-            if (style.linecap) shape.style.setProperty("stroke-linecap", style.linecap, "important");
-            else shape.style.removeProperty("stroke-linecap");
-            if (style.linejoin) shape.style.setProperty("stroke-linejoin", style.linejoin, "important");
-            else shape.style.removeProperty("stroke-linejoin");
-            if (style.dasharray) shape.style.setProperty("stroke-dasharray", style.dasharray, "important");
-            else shape.style.removeProperty("stroke-dasharray");
+        svg.dataset.galleryVisualStyle = activeGalleryStrokeStyle;
+        svg.classList.toggle("gallery-style-animated", activeGalleryStrokeStyle === "animated");
+        if (activeGalleryStrokeStyle === "gradient" && !svg.querySelector("#gallery-style-gradient")) {
+            const defs = document.createElementNS(SVG_NS,"defs");
+            defs.innerHTML = '<linearGradient id="gallery-style-gradient" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#ec4899"/></linearGradient>';
+            svg.insertBefore(defs,svg.firstChild);
+        } else if (activeGalleryStrokeStyle !== "gradient") svg.querySelector("#gallery-style-gradient")?.parentElement?.remove();
+        [...svg.querySelectorAll("path,circle,ellipse,rect,line,polyline,polygon")].forEach((shape,i) => {
+            const stroke=shape.getAttribute("stroke"), fill=shape.getAttribute("fill"), color=galleryStylePalette[i%galleryStylePalette.length];
+            ["filter","stroke-linecap","stroke-linejoin","stroke-dasharray","shape-rendering","opacity"].forEach(p=>shape.style.removeProperty(p));
+            if(activeGalleryStrokeStyle==="line") return;
+            if(activeGalleryStrokeStyle==="glyph"){shape.style.setProperty("fill","currentColor","important");if(stroke&&stroke!=="none")shape.style.setProperty("stroke","currentColor","important");}
+            if(activeGalleryStrokeStyle==="colored-outline"&&stroke&&stroke!=="none")shape.style.setProperty("stroke",color,"important");
+            if(activeGalleryStrokeStyle==="flat"){shape.style.setProperty("stroke","none","important");shape.style.setProperty("fill",color,"important");}
+            if(activeGalleryStrokeStyle==="gradient"){shape.style.setProperty("stroke","none","important");shape.style.setProperty("fill","url(#gallery-style-gradient)","important");}
+            if(activeGalleryStrokeStyle==="duotone"){shape.style.setProperty("fill",i%2?"#93c5fd":"#1d4ed8","important");shape.style.setProperty("stroke","#1e3a8a","important");shape.style.setProperty("opacity",i%2?".62":"1","important");}
+            if(activeGalleryStrokeStyle==="isometric"){shape.style.setProperty("fill",i%2?"#93c5fd":"#3b82f6","important");shape.style.setProperty("stroke","#334155","important");}
+            if(activeGalleryStrokeStyle==="doodle"||activeGalleryStrokeStyle==="rounded"){shape.style.setProperty("stroke-linecap","round","important");shape.style.setProperty("stroke-linejoin","round","important");if(activeGalleryStrokeStyle==="doodle")shape.style.setProperty("stroke-dasharray","2 .7","important");}
+            if(activeGalleryStrokeStyle==="sticker"){shape.style.setProperty("stroke","#fff","important");shape.style.setProperty("stroke-width","3.5","important");shape.style.setProperty("filter","drop-shadow(0 2px 2px rgba(15,23,42,.28))","important");if(!fill||fill==="none")shape.style.setProperty("fill",color,"important");}
+            if(activeGalleryStrokeStyle==="three-d"){shape.style.setProperty("fill",i%2?"#60a5fa":"#2563eb","important");shape.style.setProperty("stroke","#1e3a8a","important");shape.style.setProperty("filter","drop-shadow(2px 3px 1px rgba(15,23,42,.35))","important");}
+            if(activeGalleryStrokeStyle==="filled-outline"){shape.style.setProperty("fill",i%2?"#fca5a5":"#60a5fa","important");shape.style.setProperty("stroke","#172554","important");}
+            if(activeGalleryStrokeStyle==="pixel")shape.style.setProperty("shape-rendering","crispEdges","important");
+            if(activeGalleryStrokeStyle==="neon"){shape.style.setProperty("fill","none","important");shape.style.setProperty("stroke","#22d3ee","important");shape.style.setProperty("filter","drop-shadow(0 0 3px #22d3ee) drop-shadow(0 0 5px #ec4899)","important");}
+            if(activeGalleryStrokeStyle==="glassmorphism"){shape.style.setProperty("fill","#93c5fd","important");shape.style.setProperty("fill-opacity",".25","important");shape.style.setProperty("stroke","#fff","important");shape.style.setProperty("opacity",".8","important");}
         });
     }
 
-    function applyGalleryStrokeStyleToSVG(svgMarkup) {
-        if (!svgMarkup || activeGalleryStrokeStyle === "default") return svgMarkup;
-        const parsed = new DOMParser().parseFromString(svgMarkup, "image/svg+xml");
-        const root = parsed.documentElement;
-        if (!root || root.localName !== "svg" || parsed.querySelector("parsererror")) {
-            throw new Error("Could not apply the selected gallery stroke style to this SVG.");
-        }
-        const style = galleryStrokeStyleDefinitions[activeGalleryStrokeStyle] ||
-            galleryStrokeStyleDefinitions.default;
-        [root, ...root.querySelectorAll("*")].forEach(shape => {
-            const stroke = shape.getAttribute("stroke");
-            if (!stroke || stroke.trim().toLowerCase() === "none") return;
-            if (style.multiplier && style.multiplier !== 1) {
-                const width = Number(shape.getAttribute("stroke-width")) || 2;
-                shape.setAttribute("stroke-width", String(Number((width * style.multiplier).toFixed(3))));
-            }
-            if (style.linecap) shape.setAttribute("stroke-linecap", style.linecap);
-            if (style.linejoin) shape.setAttribute("stroke-linejoin", style.linejoin);
-            if (style.dasharray) shape.setAttribute("stroke-dasharray", style.dasharray);
+    function applyGalleryStrokeStyleToSVG(markup) {
+        if(!markup||activeGalleryStrokeStyle==="line"||activeGalleryStrokeStyle==="animated")return markup;
+        const doc=new DOMParser().parseFromString(markup,"image/svg+xml"),root=doc.documentElement;
+        if(!root||root.localName!=="svg"||doc.querySelector("parsererror"))throw new Error("Could not apply the selected gallery visual style.");
+        if(activeGalleryStrokeStyle==="gradient"){const defs=doc.createElementNS(SVG_NS,"defs"),g=doc.createElementNS(SVG_NS,"linearGradient");g.setAttribute("id","gallery-style-gradient");g.setAttribute("x1","0%");g.setAttribute("y1","0%");g.setAttribute("x2","100%");g.setAttribute("y2","100%");[["0%","#3b82f6"],["100%","#ec4899"]].forEach(([o,c])=>{const stop=doc.createElementNS(SVG_NS,"stop");stop.setAttribute("offset",o);stop.setAttribute("stop-color",c);g.appendChild(stop);});defs.appendChild(g);root.insertBefore(defs,root.firstChild);}
+        [...root.querySelectorAll("path,circle,ellipse,rect,line,polyline,polygon")].forEach((el,i)=>{const color=galleryStylePalette[i%galleryStylePalette.length],set=(k,v)=>el.setAttribute(k,v),fill=el.getAttribute("fill"),stroke=el.getAttribute("stroke");
+            if(activeGalleryStrokeStyle==="glyph"){set("fill","#172033");if(stroke&&stroke!=="none")set("stroke","#172033");}
+            if(activeGalleryStrokeStyle==="colored-outline"&&stroke&&stroke!=="none")set("stroke",color);
+            if(activeGalleryStrokeStyle==="flat"){set("stroke","none");set("fill",color);}
+            if(activeGalleryStrokeStyle==="gradient"){set("stroke","none");set("fill","url(#gallery-style-gradient)");}
+            if(activeGalleryStrokeStyle==="duotone"){set("fill",i%2?"#93c5fd":"#1d4ed8");set("stroke","#1e3a8a");set("opacity",i%2?".62":"1");}
+            if(activeGalleryStrokeStyle==="isometric"){set("fill",i%2?"#93c5fd":"#3b82f6");set("stroke","#334155");}
+            if(["doodle","rounded"].includes(activeGalleryStrokeStyle)){set("stroke-linecap","round");set("stroke-linejoin","round");if(activeGalleryStrokeStyle==="doodle")set("stroke-dasharray","2 .7");}
+            if(activeGalleryStrokeStyle==="sticker"){set("stroke","#fff");set("stroke-width","3.5");set("stroke-linejoin","round");if(!fill||fill==="none")set("fill",color);}
+            if(activeGalleryStrokeStyle==="three-d"){set("fill",i%2?"#60a5fa":"#2563eb");set("stroke","#1e3a8a");}
+            if(activeGalleryStrokeStyle==="filled-outline"){set("fill",i%2?"#fca5a5":"#60a5fa");set("stroke","#172554");}
+            if(activeGalleryStrokeStyle==="pixel")set("shape-rendering","crispEdges");
+            if(activeGalleryStrokeStyle==="neon"){set("fill","none");set("stroke","#22d3ee");}
+            if(activeGalleryStrokeStyle==="glassmorphism"){set("fill","#93c5fd");set("fill-opacity",".25");set("stroke","#fff");set("opacity",".8");}
         });
         return new XMLSerializer().serializeToString(root);
     }
 
-    const styleStudioButton = document.getElementById("style-studio-button");
-    const styleStudioPanel = document.getElementById("style-studio-panel");
-    const styleStudioChoices = document.querySelectorAll("[data-gallery-stroke-style]");
-
-    styleStudioButton?.addEventListener("click", () => {
-        const isOpen = styleStudioPanel?.hidden === false;
-        if (styleStudioPanel) styleStudioPanel.hidden = isOpen;
-        styleStudioButton.setAttribute("aria-expanded", String(!isOpen));
-    });
-
-    styleStudioChoices.forEach(button => {
-        button.addEventListener("click", () => {
-            const nextStyle = button.dataset.galleryStrokeStyle;
-            if (!galleryStrokeStyleDefinitions[nextStyle]) return;
-            activeGalleryStrokeStyle = nextStyle;
-            styleStudioChoices.forEach(choice => {
-                const selected = choice === button;
-                choice.classList.toggle("active", selected);
-                choice.setAttribute("aria-pressed", String(selected));
-            });
-            updateGlobalCustomizationState(false);
-        });
-    });
+    const styleStudioButton=document.getElementById("style-studio-button"),styleStudioPanel=document.getElementById("style-studio-panel");
+    const styleStudioChoices=document.querySelectorAll("[data-gallery-visual-style]");
+    styleStudioButton?.addEventListener("click",()=>{const open=styleStudioPanel?.hidden===false;if(styleStudioPanel)styleStudioPanel.hidden=open;styleStudioButton.setAttribute("aria-expanded",String(!open));});
+    styleStudioChoices.forEach(button=>button.addEventListener("click",()=>{const next=button.dataset.galleryVisualStyle;if(!galleryStyleNames.includes(next))return;activeGalleryStrokeStyle=next;styleStudioChoices.forEach(choice=>{const selected=choice===button;choice.classList.toggle("active",selected);choice.setAttribute("aria-pressed",String(selected));});updateGlobalCustomizationState(false);}));
 
     function updateGlobalCustomizationState(save = true) {
         const color = globalIconColor.value ||
