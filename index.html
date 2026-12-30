@@ -280,8 +280,50 @@
                         <input type="range" id="global-icon-size" min="16" max="64" step="1" value="24">
                     </div>
 
-                    <div class="global-customization-badge">
-                        <span>Live Preview Active</span>
+                    <button type="button" id="style-studio-button" class="style-studio-trigger"
+                        aria-expanded="false" aria-controls="style-studio-panel">
+                        <span class="style-studio-trigger-icon" aria-hidden="true">✦</span>
+                        <span>Style Studio</span>
+                        <span class="style-studio-trigger-arrow" aria-hidden="true">⌄</span>
+                    </button>
+
+                    <div id="style-studio-panel" class="style-studio-panel" hidden>
+                        <div class="style-studio-panel-heading">
+                            <strong>Stroke styles</strong>
+                            <span>Gallery preview and export</span>
+                        </div>
+                        <div class="style-studio-grid">
+                            <button type="button" class="style-studio-choice active"
+                                data-gallery-stroke-style="default" aria-pressed="true">
+                                <svg viewBox="0 0 48 32" aria-hidden="true"><path d="M5 23 C12 4 20 4 25 16 S38 28 43 8"/></svg>
+                                <span>Default</span>
+                            </button>
+                            <button type="button" class="style-studio-choice"
+                                data-gallery-stroke-style="bold" aria-pressed="false">
+                                <svg viewBox="0 0 48 32" aria-hidden="true"><path d="M5 23 C12 4 20 4 25 16 S38 28 43 8"/></svg>
+                                <span>Bold</span>
+                            </button>
+                            <button type="button" class="style-studio-choice"
+                                data-gallery-stroke-style="thin" aria-pressed="false">
+                                <svg viewBox="0 0 48 32" aria-hidden="true"><path d="M5 23 C12 4 20 4 25 16 S38 28 43 8"/></svg>
+                                <span>Thin</span>
+                            </button>
+                            <button type="button" class="style-studio-choice"
+                                data-gallery-stroke-style="rounded" aria-pressed="false">
+                                <svg viewBox="0 0 48 32" aria-hidden="true"><path d="M5 23 L17 7 L29 24 L43 8"/></svg>
+                                <span>Rounded</span>
+                            </button>
+                            <button type="button" class="style-studio-choice"
+                                data-gallery-stroke-style="dashed" aria-pressed="false">
+                                <svg viewBox="0 0 48 32" aria-hidden="true"><path d="M5 23 C12 4 20 4 25 16 S38 28 43 8"/></svg>
+                                <span>Dashed</span>
+                            </button>
+                            <button type="button" class="style-studio-choice"
+                                data-gallery-stroke-style="dotted" aria-pressed="false">
+                                <svg viewBox="0 0 48 32" aria-hidden="true"><path d="M5 23 C12 4 20 4 25 16 S38 28 43 8"/></svg>
+                                <span>Dotted</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
 
