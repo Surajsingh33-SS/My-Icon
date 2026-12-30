@@ -1495,7 +1495,11 @@
         } else if (activeGalleryStrokeStyle !== "gradient") svg.querySelector("#gallery-style-gradient")?.parentElement?.remove();
         [...svg.querySelectorAll("path,circle,ellipse,rect,line,polyline,polygon")].forEach((shape,i) => {
             const stroke=shape.getAttribute("stroke"), fill=shape.getAttribute("fill"), color=galleryStylePalette[i%galleryStylePalette.length];
-            ["filter","stroke-linecap","stroke-linejoin","stroke-dasharray","shape-rendering","opacity"].forEach(p=>shape.style.removeProperty(p));
+            ["filter","stroke","fill","stroke-width","stroke-linecap","stroke-linejoin","stroke-dasharray","shape-rendering","fill-opacity","opacity"].forEach(p=>shape.style.removeProperty(p));
+            const baseColor=globalIconColor?.value||(document.body.classList.contains("light-theme")?"#000000":"#ffffff");
+            const baseWidth=Number(globalStrokeWidth?.value)||2;
+            if(stroke&&stroke!=="none"){shape.style.setProperty("stroke",baseColor,"important");shape.style.setProperty("stroke-width",baseWidth+"px","important");}
+            if(fill&&fill!=="none")shape.style.setProperty("fill",baseColor,"important");
             if(activeGalleryStrokeStyle==="line") return;
             if(activeGalleryStrokeStyle==="glyph"){shape.style.setProperty("fill","currentColor","important");if(stroke&&stroke!=="none")shape.style.setProperty("stroke","currentColor","important");}
             if(activeGalleryStrokeStyle==="colored-outline"&&stroke&&stroke!=="none")shape.style.setProperty("stroke",color,"important");
