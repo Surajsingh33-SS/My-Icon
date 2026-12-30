@@ -1555,6 +1555,15 @@
         updateGlobalCustomizationState(false);
     }));
 
+    document.getElementById("restore-gallery-original-style")?.addEventListener("click", () => {
+        activeGalleryStrokeStyle = "line";
+        styleStudioChoices.forEach(choice => {
+            choice.classList.remove("active");
+            choice.setAttribute("aria-pressed", "false");
+        });
+        updateGlobalCustomizationState(false);
+    });
+
     function updateGlobalCustomizationState(save = true) {
         const color = globalIconColor.value ||
             (document.body.classList.contains("light-theme") ? "#000000" : "#ffffff");
