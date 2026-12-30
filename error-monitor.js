@@ -65,9 +65,14 @@
                     // Error containers are often reused for later messages. Remember
                     // the last text captured, not a permanent boolean, so a changed
                     // message is recorded while unchanged observer notifications are ignored.
-                    if (message && node.dataset.copyErrorLastMessage !== message) {
-                        node.dataset.copyErrorLastMessage = message;
-                        recordError("Displayed app error", message);
+                    if (message) {
+                        if (node.dataset.copyErrorLastMessage !== message) {
+                            node.dataset.copyErrorLastMessage = message;
+                            recordError("Displayed app error", message);
+                        }
+                    } else {
+                        // A cleared notification may later show the same text again.
+                        node.dataset.copyErrorLastMessage = "";
                     }
                 });
             }
