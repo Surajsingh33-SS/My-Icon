@@ -10955,40 +10955,89 @@ function getSelectedFinishCategories() {
                     target[key] = { ...(replace ? {} : (target[key] || {})), ...entry, name: entry.name };
                 };
 
+                const appliedEntries = [];
+                const skippedEntries = [];
                 parsed.entries.forEach(entry => {
                     const key = normalizeLibraryIconName(entry.name);
                     if (isPrivate) {
-                        if (privateNames.has(key)) applyEntry(privateMetadata, entry, mode === "replace");
+                        if (privateNames.has(key)) {
+                            applyEntry(privateMetadata, entry, mode === "replace");
+                            appliedEntries.push({ name: entry.name, destination: "Private Icons" });
+                        } else {
+                            skippedEntries.push({ name: entry.name, reason: "This icon is not in Private Icons." });
+                        }
                         return;
                     }
 
-                    // Official mode: Merge is intentionally one-way (Official -> Private).
-                    // Replace is Admin-only and touches Official metadata only.
+                    // Official mode: Merge updates matching Official and Private metadata.
+                    // Replace is Admin-only and touches matching Official metadata only.
                     if (mode === "replace") {
-                        if (isAdmin && officialNames.has(key)) applyEntry(officialMetadata, entry, true);
+                        if (isAdmin && officialNames.has(key)) {
+                            applyEntry(officialMetadata, entry, true);
+                            appliedEntries.push({ name: entry.name, destination: "Official Icons" });
+                        } else {
+                            skippedEntries.push({
+                                name: entry.name,
+                                reason: isAdmin
+                                    ? "This icon is not in Official Icons."
+                                    : "Replace is restricted to Admins in Official Icons mode."
+                            });
+                        }
                         return;
                     }
-                    if (officialNames.has(key)) applyEntry(officialMetadata, entry, false);
-                    if (privateNames.has(key)) applyEntry(privateMetadata, entry, false);
+
+                    const destinations = [];
+                    if (officialNames.has(key)) {
+                        applyEntry(officialMetadata, entry, false);
+                        destinations.push("Official Icons");
+                    }
+                    if (privateNames.has(key)) {
+                        applyEntry(privateMetadata, entry, false);
+                        destinations.push("Private Icons");
+                    }
+                    if (destinations.length) {
+                        appliedEntries.push({ name: entry.name, destination: destinations.join(" and ") });
+                    } else {
+                        skippedEntries.push({ name: entry.name, reason: "This icon is not in the selected library." });
+                    }
                 });
 
                 try {
-                    localStorage.setItem(ICON_LIBRARY_USER_METADATA_KEY, JSON.stringify(privateMetadata));
-                    if (!isPrivate) localStorage.setItem(ICON_LIBRARY_OFFICIAL_METADATA_KEY, JSON.stringify(officialMetadata));
-                    invalidateIconLibraryIndex();
-                    renderIconLibrary();
-                    renderHomeProjects();
-                    if (parsed.errors.length) {
-                        feedback.className = "icon-library-metadata-feedback error";
-                        feedback.textContent = "Applied " + parsed.entries.length + " valid entr" +
-                            (parsed.entries.length === 1 ? "y. " : "ies. ") +
-                            "using " + (mode === "replace" ? "Replace" : "Merge") + ". Skipped invalid entries: " + parsed.errors.join(" ");
-                    } else {
-                        feedback.className = "icon-library-metadata-feedback success";
-                        feedback.textContent = "Applied metadata to " + parsed.entries.length +
-                            " icon(s) using " + (mode === "replace" ? "Replace" : "Merge") + ".";
-                        window.setTimeout(close, 900);
+                    if (appliedEntries.length) {
+                        localStorage.setItem(ICON_LIBRARY_USER_METADATA_KEY, JSON.stringify(privateMetadata));
+                        if (!isPrivate) localStorage.setItem(ICON_LIBRARY_OFFICIAL_METADATA_KEY, JSON.stringify(officialMetadata));
+                        invalidateIconLibraryIndex();
+                        renderIconLibrary();
+                        renderHomeProjects();
                     }
+
+                    const actionName = mode === "replace" ? "Replace" : "Merge";
+                    const reportLines = [
+                        "Import finished using " + actionName + ".",
+                        "Updated: " + appliedEntries.length + " icon(s).",
+                        "Skipped: " + skippedEntries.length + " icon(s).",
+                        "Input issues: " + parsed.errors.length + "."
+                    ];
+                    if (appliedEntries.length) {
+                        reportLines.push("", "UPDATED");
+                        appliedEntries.forEach(item => reportLines.push(
+                            "• " + item.name + " — " + item.destination
+                        ));
+                    }
+                    if (skippedEntries.length) {
+                        reportLines.push("", "SKIPPED");
+                        skippedEntries.forEach(item => reportLines.push(
+                            "• " + item.name + " — " + item.reason
+                        ));
+                    }
+                    if (parsed.errors.length) {
+                        reportLines.push("", "INPUT ISSUES");
+                        parsed.errors.forEach(issue => reportLines.push("• " + issue));
+                    }
+
+                    feedback.className = "icon-library-metadata-feedback " +
+                        (skippedEntries.length || parsed.errors.length ? "error" : "success");
+                    feedback.textContent = reportLines.join("\n");
                 } catch (error) {
                     feedback.className = "icon-library-metadata-feedback error";
                     feedback.textContent = "Could not save metadata in this browser. Check available storage and try again.";
