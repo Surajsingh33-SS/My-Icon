@@ -62,8 +62,11 @@
                 matches.push(...element.querySelectorAll(selectors));
                 matches.forEach(node => {
                     const message = (node.innerText || node.textContent || "").trim();
-                    if (message && node.dataset.copyErrorCaptured !== "true") {
-                        node.dataset.copyErrorCaptured = "true";
+                    // Error containers are often reused for later messages. Remember
+                    // the last text captured, not a permanent boolean, so a changed
+                    // message is recorded while unchanged observer notifications are ignored.
+                    if (message && node.dataset.copyErrorLastMessage !== message) {
+                        node.dataset.copyErrorLastMessage = message;
                         recordError("Displayed app error", message);
                     }
                 });
