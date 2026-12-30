@@ -11004,8 +11004,55 @@ function getSelectedFinishCategories() {
 
                 try {
                     if (appliedEntries.length) {
-                        localStorage.setItem(ICON_LIBRARY_USER_METADATA_KEY, JSON.stringify(privateMetadata));
-                        if (!isPrivate) localStorage.setItem(ICON_LIBRARY_OFFICIAL_METADATA_KEY, JSON.stringify(officialMetadata));
+                        // Keep the existing storage keys for compatibility, but treat
+                        // their updates as one best-effort transaction. If a later write
+                        // fails, restore every key that was already changed.
+                        const storageChanges = [{
+                            key: ICON_LIBRARY_USER_METADATA_KEY,
+                            value: JSON.stringify(privateMetadata)
+                        }];
+                        if (!isPrivate) {
+                            storageChanges.push({
+                                key: ICON_LIBRARY_OFFICIAL_METADATA_KEY,
+                                value: JSON.stringify(officialMetadata)
+                            });
+                        }
+
+                        const previousValues = new Map(
+                            storageChanges.map(change => [change.key, localStorage.getItem(change.key)])
+                        );
+                        const writtenKeys = [];
+                        let rollbackFailed = false;
+
+                        try {
+                            storageChanges.forEach(change => {
+                                localStorage.setItem(change.key, change.value);
+                                writtenKeys.push(change.key);
+                                if (localStorage.getItem(change.key) !== change.value) {
+                                    throw new Error("Saved metadata could not be verified.");
+                                }
+                            });
+                        } catch (storageError) {
+                            for (const key of writtenKeys.reverse()) {
+                                try {
+                                    const previousValue = previousValues.get(key);
+                                    if (previousValue === null) localStorage.removeItem(key);
+                                    else localStorage.setItem(key, previousValue);
+                                    if (localStorage.getItem(key) !== previousValue) {
+                                        rollbackFailed = true;
+                                    }
+                                } catch (_) {
+                                    rollbackFailed = true;
+                                }
+                            }
+
+                            feedback.className = "icon-library-metadata-feedback error";
+                            feedback.textContent = rollbackFailed
+                                ? "Metadata saving failed, and the browser could not fully restore the previous data. Please avoid closing this page and contact support before trying another import."
+                                : "Metadata could not be saved. The previous metadata was restored, so no import changes were kept. Check available browser storage and try again.";
+                            return;
+                        }
+
                         invalidateIconLibraryIndex();
                         renderIconLibrary();
                         renderHomeProjects();
