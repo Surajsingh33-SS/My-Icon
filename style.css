@@ -989,9 +989,6 @@ input[type="range"]::-webkit-slider-thumb:hover {
 .style-studio-choice{min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px 5px;border:1px solid var(--border-subtle);border-radius:var(--radius-sm);background:var(--bg-elevated);color:var(--text-secondary);font:inherit;font-size:10px;cursor:pointer}
 .style-studio-choice:hover,.style-studio-choice.active{border-color:var(--accent);background:var(--accent-light);color:var(--accent)}
 .style-studio-choice svg{width:100%;max-width:54px;height:34px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.style-studio-choice[data-gallery-visual-style="glyph"] svg,.style-studio-choice[data-gallery-visual-style="flat"] svg{fill:currentColor}
-.style-studio-choice[data-gallery-visual-style="neon"] svg{stroke:#22d3ee;filter:drop-shadow(0 0 3px #22d3ee)}
-.style-studio-choice[data-gallery-visual-style="pixel"] svg{shape-rendering:crispEdges;stroke-linejoin:miter}
 .gallery-style-animated{animation:gallery-style-float 1.8s ease-in-out infinite}@keyframes gallery-style-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
 
 /* Main Home Body
