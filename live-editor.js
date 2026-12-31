@@ -228,12 +228,14 @@
         addGuide(cx,0,cx,480,"#FBBF24");
       }
     }
-    // Polygon resize handles.
+    // Polygon handles sit directly on the four edges and four vertices.
     if(tag==="polygon"){
-      const x=bounds.x,y=bounds.y,w=bounds.width,h=bounds.height;
-      const points={nw:[x,y],n:[x+w/2,y],ne:[x+w,y],e:[x+w,y+h/2],se:[x+w,y+h],s:[x+w/2,y+h],sw:[x,y+h],w:[x,y+h/2]};
-      selectionUI.append(make("rect",{x,y,width:w,height:h,fill:"none",stroke:"#64748b","stroke-width":.12*HANDLE_SCALE,"stroke-dasharray":".35 .25","pointer-events":"none"}));
-      Object.entries(points).forEach(([name,pt])=>addHandle(pt[0],pt[1],name,"#10131a",.32,.85,"basic"));
+      const pts=(selected.getAttribute("points")||"").trim().split(/[\s,]+/).map(Number);
+      const vertices=[];for(let i=0;i+1<pts.length;i+=2)vertices.push({x:pts[i],y:pts[i+1]});
+      if(vertices.length===4){
+        vertices.forEach((v,i)=>addHandle(v.x,v.y,"vertex-"+i,"#10131a",.32,.9,"polygon-corner"));
+        vertices.forEach((v,i)=>{const next=vertices[(i+1)%4];addHandle((v.x+next.x)/2,(v.y+next.y)/2,"side-"+i,"#10131a",.32,.9,"polygon-side");});
+      }
       return;
     }
     // Rectangle keeps its eight resize handles and rounded-corner handle.
@@ -509,13 +511,19 @@
           if(d.action==="rx")selected.setAttribute("rx",Math.max(.2*UNIT_SCALE,Math.abs(p.x-n("cx"))));
           if(d.action==="ry")selected.setAttribute("ry",Math.max(.2*UNIT_SCALE,Math.abs(p.y-n("cy"))));
         }else if(selected.tagName.toLowerCase()==="polygon"){
-          const x=d.box.x,y=d.box.y,w=d.box.width,h=d.box.height;
-          let nx=x,ny=y,nw=w,nh=h;
-          if(d.action.includes("e"))nw=Math.max(2,w+dx);
-          if(d.action.includes("s"))nh=Math.max(2,h+dy);
-          if(d.action.includes("w")){nw=Math.max(2,w-dx);nx=x+w-nw;}
-          if(d.action.includes("n")){nh=Math.max(2,h-dy);ny=y+h-nh;}
-          selected.setAttribute("points",polygonPoints(nx+nw/2,ny+nh/2,nw/2,nh/2,Number(selected.dataset.sides)||4));
+          const raw=(d.attrs.points||"").trim().split(/[\s,]+/).map(Number),vertices=[];
+          for(let i=0;i+1<raw.length;i+=2)vertices.push({x:raw[i],y:raw[i+1]});
+          if(vertices.length===4){
+            const index=Number(d.action.split("-")[1]);
+            if(d.kind==="polygon-corner"&&Number.isInteger(index)&&vertices[index]){
+              vertices[index].x+=dx;vertices[index].y+=dy;
+            }else if(d.kind==="polygon-side"&&Number.isInteger(index)&&vertices[index]){
+              const next=(index+1)%4,a=vertices[index],b=vertices[next],length=Math.hypot(b.x-a.x,b.y-a.y)||1;
+              const nx=-(b.y-a.y)/length,ny=(b.x-a.x)/length,amount=dx*nx+dy*ny;
+              a.x+=nx*amount;a.y+=ny*amount;b.x+=nx*amount;b.y+=ny*amount;
+            }
+            selected.setAttribute("points",vertices.map(v=>fmt(v.x)+","+fmt(v.y)).join(" "));
+          }
         }else if(selected.tagName.toLowerCase()==="rect"){
           const x=n("x"),y=n("y"),w=n("width"),h=n("height"),rectDx=p.x-d.handleX,rectDy=p.y-d.handleY;
           if(d.action==="corner-radius"){
