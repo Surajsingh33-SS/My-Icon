@@ -343,6 +343,9 @@
                             <span>Favorites</span>
                             <span id="tab-count-fav" class="tab-pill">0</span>
                         </button>
+                        <button type="button" class="home-nav-option" data-home-family="live-icons" aria-controls="home-view-live-icons">
+                            <span>Live Icons</span>
+                        </button>
                     </nav>
 
                     <div class="home-navbar-actions">
@@ -577,6 +580,27 @@
                 <div class="management-table-wrapper" id="management-table-container" style="display: none;">
                     <!-- Backward compatibility container -->
                 </div>
+            </div>
+
+            <!-- VIEW: LIVE ICONS (kept separate from the normal icon gallery) -->
+            <div id="home-view-live-icons" class="home-view-section" style="display: none;">
+                <div class="management-header">
+                    <button type="button" class="mobile-sidebar-toggle"
+                        aria-label="Open navigation menu" aria-controls="home-sidebar" aria-expanded="false">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                            <path d="M4 6h16M4 12h16M4 18h16" />
+                        </svg>
+                    </button>
+                    <div>
+                        <h2>Live Icons</h2>
+                        <p class="management-subtitle">A separate home for animated icons. Live icon browsing and creation will be added here.</p>
+                    </div>
+                </div>
+                <section class="home-empty" aria-label="Live Icons workspace">
+                    <h3>Live Icons workspace</h3>
+                    <p>This collection is separate from Normal Icons. No live icon tools or assets have been added yet.</p>
+                </section>
             </div>
 
             <!-- VIEW: SETTINGS -->
