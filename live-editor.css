@@ -202,3 +202,26 @@ button{color:inherit}
 .motion-playback-card{display:grid;gap:8px;margin:12px 14px;padding:12px;border:1px solid var(--border-subtle);border-radius:var(--radius-md);background:var(--bg-surface)}
 
 .shape-count{color:var(--text-muted);font-size:10px;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Editable motion recipe steps */
+.motion-recipe-card{gap:11px}
+.sequence-action-list{gap:9px}
+.recipe-step{display:grid;gap:8px;padding:10px;border:1px solid var(--border-subtle);border-radius:8px;background:var(--bg-surface)}
+.recipe-step.is-disabled{opacity:.56}
+.recipe-step.is-dragging{opacity:.42;border-style:dashed;border-color:var(--accent)}
+.recipe-step-heading{display:flex;align-items:center;gap:7px;min-width:0}
+.recipe-step-heading strong{flex:1;min-width:0;color:var(--text-primary);font-size:11px;font-weight:700}
+.recipe-drag-handle{color:var(--text-muted);font-size:18px;cursor:grab;user-select:none}
+.recipe-enabled{display:flex;align-items:center;gap:5px;color:var(--text-secondary);font-size:10px;font-weight:600}
+.recipe-enabled input{accent-color:var(--accent)}
+.recipe-step-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.recipe-step-settings label{display:grid;gap:4px;color:var(--text-muted);font-size:9px;font-weight:650}
+.recipe-step-settings input,.recipe-step-settings select{width:100%;min-width:0;height:29px;padding:5px 7px;border:1px solid var(--border-default);border-radius:6px;background:var(--bg-input);color:var(--text-primary);font-size:10px}
+.recipe-step-actions{display:flex;align-items:center;gap:5px;padding-top:3px;border-top:1px solid var(--border-subtle)}
+.recipe-icon-button{display:inline-grid;place-items:center;width:28px;height:27px;padding:0;border:1px solid var(--border-subtle);border-radius:6px;background:var(--bg-surface-raised);color:var(--text-secondary);font-size:13px;cursor:pointer}
+.recipe-icon-button:hover:not(:disabled){border-color:var(--accent-border);background:var(--accent-light);color:var(--text-primary)}
+.recipe-icon-button:disabled{opacity:.3;cursor:not-allowed}
+.recipe-icon-button:first-child{margin-right:auto}
+.recipe-empty{margin:0;color:var(--text-muted);font-size:10px;line-height:1.5}
+@media(max-width:1100px){.recipe-step-settings{grid-template-columns:1fr 1fr}}
+@media(prefers-reduced-motion:reduce){.recipe-step,.recipe-icon-button{transition:none!important}}
