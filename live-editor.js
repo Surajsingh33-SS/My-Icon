@@ -127,8 +127,9 @@
     writeLiveGeometry(el,g);
     if(g.kind==="curve"){
       const start=curvePoint(g,g.startAngle),end=curvePoint(g,g.endAngle),delta=normalizedArcDelta(g.startAngle,g.endAngle,g.sweep??1);
-      if(Math.abs(g.endAngle-g.startAngle)>=Math.PI*2-.001){
-        const direction=g.endAngle>=g.startAngle?1:-1,mid=curvePoint(g,g.startAngle+direction*Math.PI);
+      const rawDelta=g.endAngle-g.startAngle;
+      if(Math.abs(Math.sin(rawDelta/2))<.001&&Math.cos(rawDelta)>.999){
+        const direction=(g.sweep??1),mid=curvePoint(g,g.startAngle+direction*Math.PI);
         el.setAttribute("d","M "+fmt(start.x)+" "+fmt(start.y)+" A "+fmt(g.radius)+" "+fmt(g.radius)+" 0 1 "+(g.sweep??1)+" "+fmt(mid.x)+" "+fmt(mid.y)+" A "+fmt(g.radius)+" "+fmt(g.radius)+" 0 1 "+(g.sweep??1)+" "+fmt(start.x)+" "+fmt(start.y));
       }else el.setAttribute("d","M "+fmt(start.x)+" "+fmt(start.y)+" A "+fmt(g.radius)+" "+fmt(g.radius)+" 0 "+(Math.abs(delta)>Math.PI?1:0)+" "+(g.sweep??1)+" "+fmt(end.x)+" "+fmt(end.y));
     }else if(g.kind==="ellipse-arc"){
@@ -487,7 +488,27 @@
   }
   function setTimelineTime(value){timelineTime=Math.max(0,Math.min(timelineDuration,Math.round(Number(value)*10)/10));renderTimelineAt(timelineTime);renderTimeline();}
   function updateCount(){$("shape-count").textContent=shapes.length+" object"+(shapes.length===1?"":"s");}
-  function renderTracks(){const list=$("animation-list");list.replaceChildren();const animated=shapes.filter(s=>s.dataset.animation&&s.dataset.animation!=="none");if(!animated.length){const p=document.createElement("p");p.textContent="No animated objects yet. Select an object and choose an effect.";list.append(p);return;}animated.forEach(el=>{const row=document.createElement("div");row.className="animation-track";const name=document.createElement("strong");name.textContent=el.dataset.name||el.tagName.toLowerCase();const info=document.createElement("span");info.textContent=(el.dataset.animation||"").toUpperCase()+" · "+(el.dataset.duration||2)+"s";row.append(name,info);row.addEventListener("click",()=>selectShape(el));list.append(row);});}
+  function renderTracks(){
+    const list=$("animation-list");list.replaceChildren();
+    const addRow=(nameText,infoText,handler,history=false)=>{
+      const row=document.createElement("button");row.type="button";row.className="animation-track"+(history?" is-history":"");
+      row.setAttribute("aria-label",nameText+" — "+infoText);
+      const name=document.createElement("strong"),info=document.createElement("span");
+      name.textContent=nameText;info.textContent=infoText;row.append(name,info);row.addEventListener("click",handler);list.append(row);
+    };
+    shapes.forEach(el=>{
+      const count=readKeyframes(el).length,animation=el.dataset.animation&&el.dataset.animation!=="none"?el.dataset.animation.toUpperCase():"OBJECT";
+      const created=Number(el.dataset.timelineCreatedAt)||0;
+      addRow(el.dataset.name||el.tagName.toLowerCase(),animation+" · "+count+" key"+(count===1?"":"s"),()=>{selectShape(el);if(timelineTime<created)setTimelineTime(created);});
+    });
+    timelineArchives.forEach(record=>{
+      const name=record.element.dataset.name||"Deleted object",created=record.createdAt,deleted=record.deletedAt;
+      addRow(name,"HISTORY · deleted "+deleted.toFixed(1)+"s",()=>{
+        selectShape(null);const before=Math.max(created,deleted-Math.min(.1,Math.max(.01,(deleted-created)/2)));setTimelineTime(before);
+      },true);
+    });
+    if(!shapes.length&&!timelineArchives.length){const p=document.createElement("p");p.textContent="No objects yet. Add a shape to create its timeline track.";list.append(p);}
+  }
   function register(el,name){el.dataset.shape="true";el.dataset.name=name||("Object "+(++sequence));el.dataset.timelineId="shape-"+(++timelineObjectSequence);el.dataset.timelineCreatedAt=String(Math.round(timelineTime*10)/10);shapes.push(el);}
   function polygonPoints(cx,cy,rx,ry,sides){const n=Math.max(3,Math.min(24,Math.round(Number(sides)||5)));return Array.from({length:n},(_,i)=>{const a=-Math.PI/2+i*Math.PI*2/n;return (cx+Math.cos(a)*rx).toFixed(2)+","+(cy+Math.sin(a)*ry).toFixed(2);}).join(" ");}
   function createDroppedShape(type,p){
