@@ -1038,6 +1038,7 @@
 
 
     const sidebarOptions = document.querySelectorAll(".sidebar-option");
+    const liveIconsToggleButton = document.getElementById("live-icons-toggle");
     const iconLibrarySearchInput = document.getElementById("icon-library-search-input");
     const iconLibrarySavedToggleButton = document.getElementById("icon-library-saved-toggle");
     const iconLibraryCategoryFilter = document.getElementById("icon-library-category-filter");
@@ -1065,8 +1066,14 @@
         settings: document.getElementById("home-view-settings"),
         "live-icons": document.getElementById("home-view-live-icons")
     };
-    const liveIconsNavButton = document.querySelector('[data-home-family="live-icons"]');
-    liveIconsNavButton?.addEventListener("click", () => switchHomeView("live-icons"));
+    liveIconsToggleButton?.addEventListener("click", () => {
+        const liveIconsView = homeViewSections["live-icons"];
+        const isLiveIconsActive = liveIconsView?.classList.contains("active");
+        switchHomeView(isLiveIconsActive ? "gallery" : "live-icons");
+        if (window.matchMedia("(max-width: 760px)").matches) {
+            setMobileSidebarOpen(false);
+        }
+    });
     const managementTableContainer = document.getElementById("management-table-container");
     const managerNewIconBtn = document.getElementById("manager-new-icon-btn");
     const finishedProjectGrid = document.getElementById("finished-project-grid");
@@ -13697,7 +13704,13 @@ function getSelectedFinishCategories() {
     });
 
     function switchHomeView(viewName) {
-        liveIconsNavButton?.classList.toggle("active", viewName === "live-icons");
+        const isLiveIconsView = viewName === "live-icons";
+        liveIconsToggleButton?.classList.toggle("active", isLiveIconsView);
+        liveIconsToggleButton?.setAttribute("aria-pressed", String(isLiveIconsView));
+        liveIconsToggleButton?.setAttribute(
+            "aria-label",
+            isLiveIconsView ? "Switch to Normal Icons" : "Switch to Live Icons"
+        );
         sidebarOptions.forEach(opt => {
             opt.classList.toggle("active", opt.dataset.homeView === viewName);
         });
