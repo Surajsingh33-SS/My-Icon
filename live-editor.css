@@ -209,3 +209,11 @@ button{color:inherit}
 .canvas-footer .timeline-ruler{display:flex;flex:0 1 260px;min-width:180px;justify-content:space-between;gap:8px;margin:0;white-space:nowrap}
 .canvas-footer .timeline-scrubber{flex:1 1 220px;min-width:100px;max-width:none;margin:0}
 @media(max-width:760px){.canvas-footer{gap:8px;flex-wrap:wrap}.canvas-footer .timeline-ruler{flex:1 1 100%;min-width:0;order:1}.canvas-footer .timeline-scrubber{flex:1 1 100%;min-width:0;order:2;margin:0}}
+
+
+/* Unified timeline box: ruler, scrubber and keyframes share the canvas footer. */
+.canvas-footer{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 16px 12px;padding:12px 14px;border:1px solid var(--border-subtle);border-radius:12px;background:var(--bg-panel);justify-content:stretch}
+.canvas-footer .timeline-ruler{display:flex;flex:1 1 180px;min-width:180px;justify-content:space-between;gap:8px;margin:0;white-space:nowrap}
+.canvas-footer .timeline-scrubber{display:block;flex:2 1 220px;width:auto;min-width:120px;max-width:none;margin:0}
+.canvas-footer .timeline-keyframes{flex:1 0 100%;width:100%;margin:2px 0 0}
+@media(max-width:760px){.canvas-footer{margin:0 10px 12px;padding:10px;gap:8px}.canvas-footer .timeline-ruler{flex:1 0 100%;min-width:0;order:1}.canvas-footer .timeline-scrubber{flex:1 0 100%;min-width:0;order:2}.canvas-footer .timeline-keyframes{order:3}}
