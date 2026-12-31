@@ -30,28 +30,39 @@
   // Static Editor's artboard is 24 units; Live Editor uses 480.
   // Scaling by 20 preserves the same visual handle proportions.
   const HANDLE_SCALE=23,UNIT_SCALE=20;
+  function validLiveGeometry(g){
+    const finitePoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y);
+    if(!g||typeof g!=="object")return false;
+    if(g.kind==="curve")return ["cx","cy","radius","startAngle","endAngle"].every(k=>Number.isFinite(g[k]))&&g.radius>0;
+    if(g.kind==="ellipse-arc")return ["cx","cy","rx","ry","startAngle","endAngle"].every(k=>Number.isFinite(g[k]))&&g.rx>0&&g.ry>0;
+    if(g.kind==="bezier")return finitePoint(g.p0)&&finitePoint(g.c1)&&finitePoint(g.c2)&&finitePoint(g.p3);
+    if(g.kind==="points")return Array.isArray(g.points)&&g.points.length>1&&g.points.length<=2000&&g.points.every(finitePoint);
+    return false;
+  }
   function readLiveGeometry(el){
     try{
       const stored=JSON.parse(el.getAttribute("data-live-geometry")||"null");
-      if(stored&&typeof stored==="object")return stored;
+      if(validLiveGeometry(stored))return stored;
+      if(stored)el.removeAttribute("data-live-geometry");
     }catch{}
     if(el.tagName.toLowerCase()!=="path")return null;
     const d=el.getAttribute("d")||"",name=(el.dataset.name||"").toLowerCase();
     const values=d.match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi)?.map(Number)||[];
+    const commands=(d.match(/[a-z]/gi)||[]).map(c=>c.toUpperCase());
     let inferred=null;
-    if((name.includes("ellipse arc")||name.includes("ellipse-arc"))&&/\bA\b/i.test(d)&&values.length>=9&&(d.match(/[a-z]/gi)||[]).length===2){
-      const x1=values[0],y1=values[1],x2=values[values.length-2],y2=values[values.length-1];
-      inferred={kind:"ellipse-arc",cx:(x1+x2)/2,cy:(y1+y2)/2,rx:Math.abs(values[2]),ry:Math.abs(values[3]),rotation:(values[4]||0)*Math.PI/180,startAngle:x1<=x2?Math.PI:0,endAngle:x1<=x2?0:Math.PI,sweep:values[6]??1};
-    }else if(name.startsWith("curve")&&/\bA\b/i.test(d)&&values.length>=9&&(d.match(/[a-z]/gi)||[]).length===2){
-      const x1=values[0],y1=values[1],x2=values[values.length-2],y2=values[values.length-1],cx=(x1+x2)/2,cy=(y1+y2)/2;
-      inferred={kind:"curve",cx,cy,radius:Math.abs(values[2]),startAngle:Math.atan2(y1-cy,x1-cx),endAngle:Math.atan2(y2-cy,x2-cx),sweep:values[6]??1};
-    }else if(/\bC\b/i.test(d)&&values.length>=8&&(d.match(/[a-z]/gi)||[]).length===2){
+    if((name.includes("ellipse arc")||name.includes("ellipse-arc"))&&commands.length===2&&commands[0]==="M"&&commands[1]==="A"&&values.length===9){
+      const x1=values[0],y1=values[1],x2=values[7],y2=values[8];
+      inferred={kind:"ellipse-arc",cx:(x1+x2)/2,cy:(y1+y2)/2,rx:Math.abs(values[2]),ry:Math.abs(values[3]),rotation:values[4]*Math.PI/180,startAngle:x1<=x2?Math.PI:0,endAngle:x1<=x2?0:Math.PI,sweep:values[6]};
+    }else if(name.startsWith("curve")&&commands.length===2&&commands[0]==="M"&&commands[1]==="A"&&values.length===9){
+      const x1=values[0],y1=values[1],x2=values[7],y2=values[8],cx=(x1+x2)/2,cy=(y1+y2)/2;
+      inferred={kind:"curve",cx,cy,radius:Math.abs(values[2]),startAngle:Math.atan2(y1-cy,x1-cx),endAngle:Math.atan2(y2-cy,x2-cx),sweep:values[6]};
+    }else if(commands.length===2&&commands[0]==="M"&&commands[1]==="C"&&values.length===8){
       inferred={kind:"bezier",p0:{x:values[0],y:values[1]},c1:{x:values[2],y:values[3]},c2:{x:values[4],y:values[5]},p3:{x:values[6],y:values[7]}};
-    }else if(name.startsWith("path")&&/^\s*M/i.test(d)&&/\bL\b/i.test(d)&&values.length>=4&&values.length%2===0){
+    }else if(name.startsWith("path")&&commands.length>=3&&commands.every(c=>c==="M"||c==="L"||c==="Z")&&values.length>=4&&values.length%2===0){
       const points=[];for(let i=0;i<values.length;i+=2)points.push({x:values[i],y:values[i+1]});
       inferred={kind:"points",points};
     }
-    if(inferred){writeLiveGeometry(el,inferred);return inferred;}
+    if(validLiveGeometry(inferred)){writeLiveGeometry(el,inferred);return inferred;}
     return null;
   }
   function writeLiveGeometry(el,geometry){el.setAttribute("data-live-geometry",JSON.stringify(geometry));}
