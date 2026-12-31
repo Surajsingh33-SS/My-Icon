@@ -1,80 +1,89 @@
-# Live Icon Studio — implementation roadmap
+# Live Icon Studio — Motion Recipe Engine Roadmap
 
-## Product principle
-A Live Icon is composed from three independent layers:
-1. **Geometry and style** — what the icon is (shape geometry, stroke, fill, grouping and reusable components).
-2. **Animation tracks** — what changes over time (drawing progress, motion path, speed/easing, transform and appearance).
-3. **Timeline history** — when objects are created, edited and deleted.
+## Product direction
 
-The rendered result is evaluated by combining those layers at a requested timestamp. Geometry must never be rewritten just to describe motion.
+The Live Editor is an SVG drawing and animation workspace. It has two independent responsibilities:
 
-## Planned track model
-Each object receives a stable ID and lifecycle metadata:
-- `createdAt`: first timestamp at which it exists.
-- `deletedAt`: timestamp at which it stops existing, or null.
-- `drawing`: path-reveal progress.
-- `path`: positions/angles followed by the object or an individual handle.
-- `speed`: duration, easing and speed curve, independent for each path.
-- `transform`: position, rotation and scale.
-- `appearance`: opacity, fill, stroke and stroke width.
-- `geometry`: editable shape/keyframe geometry.
+1. **Icon editing:** create, select, transform, style, group and import vector objects.
+2. **Motion authoring:** describe how each object animates through an ordered recipe of effects.
 
-Path and speed are deliberately separate. A single path can be reused with different speed profiles, and one speed profile can be applied to different paths.
+The editor does not use an absolute-time timeline, keyframe scrubber or deleted-object archive. Deleting an object removes it from the current document; undo and redo operate on normal document snapshots.
 
-## Curve / loading-arc behaviour
-A curve keeps a stable centre and radius. Its two endpoint angles are independent path tracks. Both can travel in the same direction, with separate speed profiles; the arc span is calculated from their angular separation. A preset should expose simple Leading speed and Trailing speed controls, with advanced timing available only when expanded.
+## Motion recipe data model
 
-## User experience
-- Start with an empty canvas at 0s.
-- Creating a shape records its creation timestamp and initial geometry automatically.
-- Editing at another timestamp records a keyframe automatically; an explicit Add keyframe action can be added without removing auto-recording.
-- Deleting means **Delete from this time** and retains earlier playback.
-- A separate **Remove completely** action is reserved for intentionally erasing all history.
-- The timeline duration is a user-controlled range, not a fixed icon length.
-- Presets create editable tracks; they never flatten or replace the original geometry.
+Each animated object stores a versioned recipe in `data-motion-recipe`:
 
-## Delivery phases
+```js
+{
+  version: 1,
+  repeat: "infinite",
+  steps: [
+    { type: "draw", duration: 0.8, easing: "ease-in-out", amount: 12 },
+    { type: "spin", duration: 1.2, easing: "linear", amount: 12 },
+    { type: "recoil", duration: 0.35, easing: "ease-out", amount: 12 }
+  ]
+}
+```
 
-### Phase 1 — Timeline integrity
-- [x] Keep deleted objects in an in-session archive.
-- [x] Show archived objects at timestamps before deletion.
-- [x] Include archive state in undo/redo.
-- [x] Give new objects an initial keyframe at creation.
-- [x] Interpolate curve geometry as geometry, not as unrelated SVG path numbers.
-- [x] Use a short adjustable timeline by default.
-- [ ] Persist the archive when a project is saved/reopened.
-- [x] Show active object tracks and deleted-object history in one track list.
+The array order defines the sequence. Each step starts when the previous step finishes. No absolute start timestamp is stored. Effects within a future step may support parallel properties, but the user-facing sequence remains easy to understand.
 
-### Phase 2 — Independent track engine
-- [ ] Introduce a versioned per-object animation model.
-- [ ] Separate geometry, drawing, path, speed, transform and appearance tracks across all object types (the drawing and elastic-arc track evaluators are in place).
-- [ ] Migrate existing keyframes without losing current editor documents.
-- [ ] Add visible, individually selectable track rows.
+Supported recipe effects in the first engine version:
+- Draw reveal
+- Spin
+- Recoil
+- Pulse
+- Alarm ring
+- Coin flip
 
-### Phase 3 — Easy animation authoring
-- [x] Stroke reveal with per-object start time, independent duration and easing.
-- [x] Duplicated shapes receive fresh animation start timestamps.
-- [x] Independent curve endpoint paths and speed profiles for the elastic-arc preset.
-- [x] Editable leading/trailing speed controls for the elastic-arc preset.
-- [ ] Add arbitrary custom path editing and keyframed speed profiles.
-- [ ] One-click pulse, spin, draw, bounce and morph presets.
-- [ ] Stagger selected objects and align animation starts/ends.
+Durations, easing and effect-specific parameters belong to each recipe step. Recipe repetition belongs to the recipe as a whole.
 
-### Phase 4 — Faster icon creation
-- [ ] Reusable components and non-destructive grouping.
-- [ ] Symmetry / mirror drawing.
-- [ ] Radial duplication.
-- [ ] Smart alignment and snapping.
-- [ ] Style presets and non-destructive icon variations.
+## Runtime architecture
 
-### Phase 5 — Production and export
-- [ ] Preview the complete composition at any timestamp.
-- [ ] Export clean SVG plus animated SVG.
-- [ ] Add raster/video export after the timeline engine is stable.
-- [ ] Preserve object IDs, tracks and lifecycle data in a project format.
+- **Web Animations API (WAAPI):** browser-managed transform and property animation playback, pause, resume and cancellation.
+- **Motion recipe compiler:** converts ordered steps into normalised offsets for live playback.
+- **SVG export compiler:** translates the same recipe into SVG `animate` / `animateTransform` elements, keeping export independent from the editor runtime.
+- **Custom SVG renderer:** reserved for effects that need to update path geometry or other vector data per frame. Use a frame loop only when WAAPI cannot express the effect cleanly.
 
-## Safety rails for implementation
-- Keep all changes scoped to the Live Editor; do not alter the Static Editor.
-- Preserve existing tool interactions, inspector, undo/redo and SVG export.
-- Introduce new tracks beside the existing keyframe format first; migrate only with compatibility tests.
-- Implement one phase at a time and verify it before starting the next.
+The editor's drawing and object manipulation code must not own animation time. Playback is per object and recipes can run simultaneously on different objects.
+
+## Current implementation
+
+### Phase 1 — Remove the legacy timeline architecture
+- [x] Remove the timeline scrubber, ruler and timestamp inputs.
+- [x] Remove keyframe snapshots and geometry interpolation by absolute timestamp.
+- [x] Remove deleted-object archives and historical preview clones.
+- [x] Keep editor undo/redo independent from animation playback.
+- [x] Keep drawing tools, SVG geometry editing, selection, multi-selection, zoom, pan, import and export isolated from animation state.
+- [x] Replace the old sequence evaluator with a versioned ordered recipe model.
+- [x] Add WAAPI-based live playback and recipe-based SVG export.
+- [x] Add engine tests for recipe normalisation and sequence compilation.
+
+### Phase 2 — Finish the recipe authoring experience
+- [ ] Give every recipe step editable duration, easing and effect parameters.
+- [ ] Add drag-and-drop step reordering and duplicate-step actions.
+- [ ] Add per-step enable/disable and a one-step preview control.
+- [ ] Make the preview state consistent when switching objects, undoing and redoing.
+- [ ] Add recipe presets that users can apply to one or multiple selected objects.
+- [ ] Migrate simple CSS animation presets into the shared recipe effect library.
+
+### Phase 3 — Advanced vector motion
+- [ ] Add path-following and object-orientation controls.
+- [ ] Add geometry-aware curve endpoint animation.
+- [ ] Add path morphing where source and destination geometries are compatible.
+- [ ] Add parallel property lanes inside a single recipe step.
+- [ ] Add interaction triggers such as on-load, hover, click and manual play.
+
+### Phase 4 — Export and reliability
+- [ ] Test live-preview/export parity for every supported recipe effect.
+- [ ] Test multiple objects animating simultaneously.
+- [ ] Test finite repeat counts, infinite repeat and pause/resume.
+- [ ] Add reduced-motion behaviour and explicit playback controls.
+- [ ] Preserve recipe metadata in an editable project format while keeping standalone SVG export clean.
+
+## Implementation guardrails
+
+- Keep changes scoped to the Live Editor; do not modify the Static Editor.
+- Preserve the working drawing, selection, geometry inspector, undo/redo, import and export interactions.
+- Make isolated changes and check for missing DOM references after each structural edit.
+- Keep the recipe compiler independent from the DOM so its model can be unit tested.
+- Prefer browser-managed animation for ordinary transforms; add a custom frame renderer only for vector behaviours that require it.
