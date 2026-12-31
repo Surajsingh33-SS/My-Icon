@@ -1,35 +1,75 @@
 (function(root,factory){const api=factory();if(typeof module==="object"&&module.exports)module.exports=api;if(root)root.LiveIconAnimation=api;})(typeof globalThis!=="undefined"?globalThis:null,function(){
-"use strict";const TAU=Math.PI*2,clamp=(v,min,max)=>Math.max(min,Math.min(max,Number(v)||0));
-function ease(p,name){const t=clamp(p,0,1);if(name==="ease-in")return t*t;if(name==="ease-out")return 1-(1-t)*(1-t);if(name==="ease-in-out")return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;return t;}
-function cycleTurns(elapsed,duration,multiplier,easing){const d=Math.max(.01,Number(duration)||1),safe=Math.max(0,elapsed),completed=Math.floor(safe/d),progress=(safe-completed*d)/d;return completed*multiplier+ease(progress,easing)*multiplier;}
-function signedArcSpan(start,end,sweep){let span=Number(end)-Number(start);if(Number(sweep)===-1){while(span>0)span-=TAU;while(span<=-TAU)span+=TAU;}else{while(span<0)span+=TAU;while(span>=TAU)span-=TAU;}return span;}
-function evaluateCurveEndpoints(path,speed,time){
-  if(!path||path.kind!=="circular-endpoints"||!speed)return null;
-  const elapsed=Math.max(0,Number(time)-Number(path.startTime||0)),duration=Math.max(.01,Number(speed.duration)||1),direction=Number(path.direction)<0?-1:1;
-  const leading=clamp(speed.leadingMultiplier,.05,6),trailing=clamp(speed.trailingMultiplier,.05,6);
-  const leadingTurns=cycleTurns(elapsed,duration,leading,speed.leadingEasing),trailingTurns=cycleTurns(elapsed,duration,trailing,speed.trailingEasing);
-  const startAngle=Number(path.startAngle)+direction*TAU*leadingTurns;
-  const initialSpan=signedArcSpan(path.startAngle,path.endAngle,path.sweep);
-  const span=initialSpan+direction*TAU*(trailingTurns-leadingTurns);
-  return{kind:"curve",cx:Number(path.cx),cy:Number(path.cy),radius:Number(path.radius),startAngle,endAngle:startAngle+span,sweep:span<0?-1:1,arcSpan:span};
+"use strict";
+const ALLOWED=new Set(["draw","spin","recoil","pulse","alarm-ring","coin-flip"]),EASINGS=new Set(["linear","ease-in","ease-out","ease-in-out"]),active=new Map();
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,Number(v)||0));
+function normalizeRecipe(value){
+ const source=Array.isArray(value)?{steps:value}:value&&typeof value==="object"?value:{};
+ const steps=(Array.isArray(source.steps)?source.steps:[]).filter(s=>s&&ALLOWED.has(s.type)).map(s=>({type:s.type,duration:clamp(s.duration,.05,60)||1,easing:EASINGS.has(s.easing)?s.easing:"ease-in-out",amount:clamp(s.amount??12,0,100)}));
+ const repeat=source.repeat==="infinite"?"infinite":String(Math.max(1,Math.min(20,Math.round(Number(source.repeat)||1))));
+ return{version:1,repeat,steps};
 }
-function evaluateDrawingProgress(path,speed,time){if(!path||path.kind!=="stroke-reveal"||!speed)return null;const start=Number(path.startTime)||0,duration=Math.max(.01,Number(speed.duration)||1),progress=(Number(time)-start)/duration;return ease(progress,speed.easing);}
-function appendSequenceAction(actions,type,startTime,duration,options={}){
-  const allowed=new Set(["draw","spin","recoil","pulse","alarm-ring","coin-flip"]);if(!allowed.has(type))throw new TypeError("Unsupported sequence action: "+type);
-  const list=Array.isArray(actions)?actions.slice():[],lastEnd=list.reduce((end,item)=>Math.max(end,Number(item.startTime||0)+Math.max(.01,Number(item.duration)||1)),0);
-  const start=Math.max(Number(startTime)||0,lastEnd),d=Math.max(.05,Math.min(60,Number(duration)||1));
-  list.push({type,startTime:start,duration:d,easing:options.easing||"ease-in-out",amount:clamp(options.amount??12,0,100)});return list;
+function appendStep(steps,type,duration,options={}){
+ if(!ALLOWED.has(type))throw new TypeError("Unsupported motion effect: "+type);
+ const next=normalizeRecipe({steps}).steps;next.push({type,duration:clamp(duration,.05,60)||1,easing:EASINGS.has(options.easing)?options.easing:"ease-in-out",amount:clamp(options.amount??12,0,100)});return next;
 }
-function evaluateActionSequence(actions,time){
-  const state={rotation:0,translateX:0,translateY:0,scale:1,scaleX:1,scaleY:1,drawProgress:null};if(!Array.isArray(actions))return state;
-  for(const action of actions){if(!action||typeof action!=="object")continue;const start=Number(action.startTime)||0,duration=Math.max(.01,Number(action.duration)||1),raw=(Number(time)-start)/duration;
-    if(raw<0){if(action.type==="draw"&&state.drawProgress===null)state.drawProgress=0;continue;}const p=ease(clamp(raw,0,1),action.easing),amount=clamp(action.amount??12,0,100);
-    if(action.type==="draw")state.drawProgress=p;
-    else if(action.type==="spin")state.rotation+=360*p;
-    else if(action.type==="recoil"){const kick=Math.sin(Math.PI*p)*amount;state.translateX+=kick;state.translateY-=kick*.25;}
-    else if(action.type==="pulse")state.scale*=1+.12*Math.sin(Math.PI*p);
-    else if(action.type==="alarm-ring")state.rotation+=amount*.45*Math.sin(p*Math.PI*8)*(1-p);
-    else if(action.type==="coin-flip")state.scaleX*=Math.max(.08,Math.abs(Math.cos(Math.PI*p)));
-  }return state;
+function compileRecipe(value){
+ const recipe=normalizeRecipe(value);let cursor=0;
+ const steps=recipe.steps.map(step=>{const startMs=cursor,durationMs=Math.max(50,step.duration*1000);cursor+=durationMs;return{...step,startMs,endMs:cursor,durationMs};});
+ return{version:1,repeat:recipe.repeat,iterations:recipe.repeat==="infinite"?Infinity:Number(recipe.repeat),steps,totalMs:cursor};
 }
-return Object.freeze({version:2,ease,evaluateCurveEndpoints,evaluateDrawingProgress,appendSequenceAction,evaluateActionSequence});});
+function transformValue(base,state){const prefix=base&&base!=="none"?base+" ":"";return prefix+"translate("+state.x+"px,"+state.y+"px) rotate("+state.rotation+"deg) scale("+state.scaleX+","+state.scaleY+")";}
+function uniqueFrames(frames){
+ frames.sort((a,b)=>a.offset-b.offset);const result=[];
+ for(const frame of frames){const previous=result[result.length-1];if(previous&&Math.abs(previous.offset-frame.offset)<1e-8)result[result.length-1]=frame;else result.push(frame);}
+ if(result.length===1)result.push({...result[0],offset:1});return result;
+}
+function buildTransformFrames(compiled,base){
+ const state={x:0,y:0,rotation:0,scaleX:1,scaleY:1},frames=[{transform:transformValue(base,state),offset:0}],add=(time,next)=>frames.push({transform:transformValue(base,next),offset:compiled.totalMs?clamp(time/compiled.totalMs,0,1):0});
+ for(const step of compiled.steps){
+  const start=step.startMs,end=step.endMs,d=step.durationMs;add(start,state);
+  if(step.type==="spin"){state.rotation+=360;add(end,state);}
+  else if(step.type==="recoil"){add(start+d*.5,{...state,x:state.x+step.amount,y:state.y-step.amount*.25});add(end,state);}
+  else if(step.type==="pulse"){add(start+d*.5,{...state,scaleX:state.scaleX*1.12,scaleY:state.scaleY*1.12});add(end,state);}
+  else if(step.type==="alarm-ring"){[0,.2,.4,.6,.8,1].forEach((p,i)=>add(start+d*p,{...state,rotation:state.rotation+[0,step.amount*.45,-step.amount*.45,step.amount*.35,-step.amount*.35,0][i]}));}
+  else if(step.type==="coin-flip"){add(start+d*.5,{...state,scaleX:state.scaleX*.08});add(end,state);}
+  else add(end,state);
+ }
+ add(compiled.totalMs,state);return uniqueFrames(frames);
+}
+function stop(element){
+ const record=active.get(element);if(!record)return;
+ record.animations.forEach(a=>{try{a.cancel();}catch{}});
+ element.style.strokeDasharray=record.restore.strokeDasharray;element.style.strokeDashoffset=record.restore.strokeDashoffset;active.delete(element);
+}
+function play(element,value){
+ if(!element||typeof element.animate!=="function")return null;
+ const compiled=compileRecipe(value);stop(element);if(!compiled.steps.length||!compiled.totalMs)return null;
+ const animations=[],base=element.getAttribute("transform")||"";
+ if(compiled.steps.some(s=>s.type!=="draw")){element.style.transformBox="fill-box";element.style.transformOrigin="center";animations.push(element.animate(buildTransformFrames(compiled,base),{duration:compiled.totalMs,iterations:compiled.iterations,easing:"linear",fill:"both"}));}
+ const draw=compiled.steps.find(s=>s.type==="draw"),restore={strokeDasharray:element.style.strokeDasharray,strokeDashoffset:element.style.strokeDashoffset};
+ if(draw&&typeof element.getTotalLength==="function"){
+  try{const length=element.getTotalLength();if(Number.isFinite(length)&&length>0){element.style.strokeDasharray=String(length);const start=draw.startMs/compiled.totalMs,end=draw.endMs/compiled.totalMs;const frames=uniqueFrames([{strokeDashoffset:length,offset:0},{strokeDashoffset:length,offset:start},{strokeDashoffset:0,offset:end},{strokeDashoffset:0,offset:1}]);animations.push(element.animate(frames,{duration:compiled.totalMs,iterations:compiled.iterations,easing:"linear",fill:"both"}));}}catch{}
+ }
+ const record={animations,restore};active.set(element,record);animations.forEach(a=>a.play());return record;
+}
+function pauseAll(){active.forEach(r=>r.animations.forEach(a=>{try{a.pause();}catch{}}));}
+function resumeAll(){active.forEach(r=>r.animations.forEach(a=>{try{a.play();}catch{}}));}
+function appendSvgAnimations(element,value){
+ const c=compileRecipe(value);if(!element||!c.steps.length||!c.totalMs)return;
+ const ns="http://www.w3.org/2000/svg",repeat=c.repeat==="infinite"?"indefinite":c.repeat,dur=(c.totalMs/1000)+"s";
+ const add=(tag,attrs)=>{const node=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>node.setAttribute(k,String(v)));element.append(node);};
+ const box=(()=>{try{return element.getBBox();}catch{return{x:0,y:0,width:0,height:0};}})(),cx=box.x+box.width/2,cy=box.y+box.height/2;
+ for(const s of c.steps){
+  const start=s.startMs/c.totalMs,end=s.endMs/c.totalMs,mid=(start+end)/2,a=s.amount,common={attributeName:"transform",begin:"0s",dur,repeatCount:repeat,fill:"freeze",additive:"sum"};
+  if(s.type==="spin")add("animateTransform",{...common,type:"rotate",values:"0 "+cx+" "+cy+";0 "+cx+" "+cy+";360 "+cx+" "+cy+";360 "+cx+" "+cy,keyTimes:"0;"+start+";"+end+";1"});
+  else if(s.type==="recoil")add("animateTransform",{...common,type:"translate",values:"0 0;0 0;"+a+" "+(-a*.25)+";0 0;0 0",keyTimes:"0;"+start+";"+mid+";"+end+";1"});
+  else if(s.type==="pulse")add("animateTransform",{...common,type:"scale",values:"1;1;1.12;1;1",keyTimes:"0;"+start+";"+mid+";"+end+";1"});
+  else if(s.type==="alarm-ring"){
+   const points=[0,.2,.4,.6,.8,1],angles=[0,a*.45,-a*.45,a*.35,-a*.35,0],keys=[0,start,...points.slice(1,-1).map(p=>start+(end-start)*p),end,1],values=[angles[0],...angles,angles[angles.length-1]].map(v=>v+" "+cx+" "+cy);
+   add("animateTransform",{...common,type:"rotate",values:values.join(";"),keyTimes:keys.join(";")});
+  }else if(s.type==="coin-flip")add("animateTransform",{...common,type:"scale",values:"1 1;1 1;.08 1;1 1;1 1",keyTimes:"0;"+start+";"+mid+";"+end+";1"});
+  else if(s.type==="draw"&&typeof element.getTotalLength==="function"){try{const length=element.getTotalLength();if(Number.isFinite(length)&&length>0){element.setAttribute("stroke-dasharray",String(length));element.setAttribute("stroke-dashoffset",String(length));add("animate",{attributeName:"stroke-dashoffset",begin:"0s",dur,values:length+";"+length+";0;0",keyTimes:"0;"+start+";"+end+";1",repeatCount:repeat,fill:"freeze"});}}catch{}}
+ }
+}
+return Object.freeze({version:3,normalizeRecipe,appendStep,compileRecipe,play,stop,pauseAll,resumeAll,appendSvgAnimations});
+});
