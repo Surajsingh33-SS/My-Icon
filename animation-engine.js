@@ -23,7 +23,7 @@ function appendSequenceAction(actions,type,startTime,duration,options={}){
 function evaluateActionSequence(actions,time){
   const state={rotation:0,translateX:0,translateY:0,scale:1,drawProgress:null};if(!Array.isArray(actions))return state;
   for(const action of actions){if(!action||typeof action!=="object")continue;const start=Number(action.startTime)||0,duration=Math.max(.01,Number(action.duration)||1),raw=(Number(time)-start)/duration;
-    if(raw<0)continue;const p=ease(clamp(raw,0,1),action.easing),amount=clamp(action.amount??12,0,100);
+    if(raw<0){if(action.type==="draw"&&state.drawProgress===null)state.drawProgress=0;continue;}const p=ease(clamp(raw,0,1),action.easing),amount=clamp(action.amount??12,0,100);
     if(action.type==="draw")state.drawProgress=p;
     else if(action.type==="spin")state.rotation+=360*p;
     else if(action.type==="recoil"){const kick=Math.sin(Math.PI*p)*amount;state.translateX+=kick;state.translateY-=kick*.25;}
