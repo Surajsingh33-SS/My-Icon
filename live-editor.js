@@ -317,7 +317,7 @@
     if(type==="rect")el=make("rect",{...common,x:cx-w/2,y:cy-h/2,width:w,height:h,rx:5});
     else if(type==="circle")el=make("circle",{...common,cx,cy,r:50});
     else if(type==="ellipse")el=make("ellipse",{...common,cx,cy,rx:60,ry:36});
-    else if(type==="polygon")el=make("polygon",{...common,points:polygonPoints(cx,cy,50,50,5)}),el.dataset.sides="5";
+    else if(type==="polygon")el=make("polygon",{...common,points:polygonPoints(cx,cy,50,50,4)}),el.dataset.sides="4";
     else if(type==="line")el=make("line",{...common,x1:cx-55,y1:cy+35,x2:cx+55,y2:cy-35});
     else if(type==="curve"){el=make("path",common);updateGeometryPath(el,{kind:"curve",cx,cy,radius:60,startAngle:Math.PI,endAngle:0,sweep:1});}
     else if(type==="bezier"){el=make("path",common);updateGeometryPath(el,{kind:"bezier",p0:{x:cx-60,y:cy+25},c1:{x:cx-30,y:cy-55},c2:{x:cx+30,y:cy-55},p3:{x:cx+60,y:cy+25}});}
@@ -330,7 +330,7 @@
     if(!selected)return;
     const tag=selected.tagName.toLowerCase(),w=Math.max(2,Math.min(480,Number(inspector.width.value)||2)),h=Math.max(2,Math.min(480,Number(inspector.height.value)||2));
     snapshot();
-    if(tag==="polygon"){const b=selected.getBBox();const cx=b.x+b.width/2,cy=b.y+b.height/2;selected.dataset.sides=String(Math.max(3,Math.min(24,Math.round(Number(inspector.sides.value)||5))));selected.setAttribute("points",polygonPoints(cx,cy,w/2,h/2,selected.dataset.sides));}
+    if(tag==="polygon"){const b=selected.getBBox();const cx=b.x+b.width/2,cy=b.y+b.height/2;selected.dataset.sides=String(Math.max(3,Math.min(24,Math.round(Number(inspector.sides.value)||4))));selected.setAttribute("points",polygonPoints(cx,cy,w/2,h/2,selected.dataset.sides));}
     else if(tag==="rect"){const b=selected.getBBox();selected.setAttribute("x",b.x);selected.setAttribute("y",b.y);selected.setAttribute("width",w);selected.setAttribute("height",h);}
     else if(tag==="circle"){const b=selected.getBBox();selected.setAttribute("cx",b.x+b.width/2);selected.setAttribute("cy",b.y+b.height/2);selected.setAttribute("r",Math.min(w,h)/2);}
     else if(tag==="ellipse"){const b=selected.getBBox();selected.setAttribute("cx",b.x+b.width/2);selected.setAttribute("cy",b.y+b.height/2);selected.setAttribute("rx",w/2);selected.setAttribute("ry",h/2);}
@@ -515,7 +515,7 @@
           if(d.action.includes("s"))nh=Math.max(2,h+dy);
           if(d.action.includes("w")){nw=Math.max(2,w-dx);nx=x+w-nw;}
           if(d.action.includes("n")){nh=Math.max(2,h-dy);ny=y+h-nh;}
-          selected.setAttribute("points",polygonPoints(nx+nw/2,ny+nh/2,nw/2,nh/2,Number(selected.dataset.sides)||5));
+          selected.setAttribute("points",polygonPoints(nx+nw/2,ny+nh/2,nw/2,nh/2,Number(selected.dataset.sides)||4));
         }else if(selected.tagName.toLowerCase()==="rect"){
           const x=n("x"),y=n("y"),w=n("width"),h=n("height"),rectDx=p.x-d.handleX,rectDy=p.y-d.handleY;
           if(d.action==="corner-radius"){
