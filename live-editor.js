@@ -319,6 +319,7 @@
       const angleField=$("polygon-corner-angle"),angleRow=$("polygon-corner-angle-row");
       const showAngle=tag==="polygon"&&selectedShapes.length===1&&activeCornerIndex!==null&&polygonVertices(selected).length>activeCornerIndex;
       if(angleRow)angleRow.hidden=!showAngle;
+      if(angleField)angleField.hidden=!showAngle;
       if(showAngle&&angleField)angleField.value=String(Math.round(polygonCornerAngle(polygonVertices(selected),activeCornerIndex)*10)/10);
       setValue(controls.fill,selected.getAttribute("fill")==="none"?"#ffffff":selected.getAttribute("fill")||"#ffffff");
       setValue(controls.stroke,selected.getAttribute("stroke")==="none"?"#ffffff":selected.getAttribute("stroke")||"#ffffff");
@@ -690,7 +691,7 @@
         activeCornerIndex=Number(completed.action.split("-")[1]);
         const angleRow=$("polygon-corner-angle-row"),angleField=$("polygon-corner-angle");
         if(angleRow)angleRow.hidden=false;
-        if(angleField)angleField.value=String(Math.round(polygonCornerAngle(polygonVertices(selected),activeCornerIndex)*10)/10);
+        if(angleField){angleField.hidden=false;angleField.value=String(Math.round(polygonCornerAngle(polygonVertices(selected),activeCornerIndex)*10)/10);}
         $("editor-status").textContent="Corner selected";
       }else if(completed.didMove){
         drawSelectionHandles();$("editor-status").textContent="Shape edited";
