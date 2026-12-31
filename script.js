@@ -1480,90 +1480,6 @@
     // ========================================================================
     // 5. GLOBAL ICON CUSTOMIZATION (LIVE PREVIEW IN GALLERY)
     // ========================================================================
-    let activeGalleryStrokeStyle = "line";
-    const galleryStyleNames = ["line", "colored-outline", "glassmorphism"];
-    const galleryStylePalette = ["#2563eb", "#ec4899", "#f59e0b", "#8b5cf6", "#14b8a6"];
-
-    function applyGalleryStrokeStyleToElement(svg) {
-        if (!svg) return;
-        svg.dataset.galleryVisualStyle = activeGalleryStrokeStyle;
-        const shapes = [...svg.querySelectorAll("path,circle,ellipse,rect,line,polyline,polygon")];
-        shapes.forEach((shape, index) => {
-            const stroke = shape.getAttribute("stroke");
-            const fill = shape.getAttribute("fill");
-            ["filter","stroke","fill","stroke-width","stroke-linecap","stroke-linejoin","stroke-dasharray","shape-rendering","fill-opacity","opacity"].forEach(property => shape.style.removeProperty(property));
-            const baseColor = globalIconColor?.value || (document.body.classList.contains("light-theme") ? "#000000" : "#ffffff");
-            const baseWidth = Number(globalStrokeWidth?.value) || 2;
-            if (stroke && stroke !== "none") {
-                shape.style.setProperty("stroke", baseColor, "important");
-                shape.style.setProperty("stroke-width", baseWidth + "px", "important");
-            }
-            if (fill && fill !== "none") shape.style.setProperty("fill", baseColor, "important");
-
-            if (activeGalleryStrokeStyle === "colored-outline" && stroke && stroke !== "none") {
-                shape.style.setProperty("stroke", galleryStylePalette[index % galleryStylePalette.length], "important");
-                if (!fill || fill === "none") shape.style.setProperty("fill", "none", "important");
-            } else if (activeGalleryStrokeStyle === "glassmorphism") {
-                shape.style.setProperty("stroke", "rgba(255,255,255,.92)", "important");
-                shape.style.setProperty("fill", "rgba(96,165,250,.22)", "important");
-                shape.style.setProperty("fill-opacity", ".8", "important");
-                shape.style.setProperty("opacity", ".82", "important");
-            }
-        });
-    }
-
-    function applyGalleryStrokeStyleToSVG(markup) {
-        if (!markup || activeGalleryStrokeStyle === "line") return markup;
-        const doc = new DOMParser().parseFromString(markup, "image/svg+xml");
-        const root = doc.documentElement;
-        if (!root || root.localName !== "svg" || doc.querySelector("parsererror")) {
-            throw new Error("Could not apply the selected gallery visual style.");
-        }
-        [...root.querySelectorAll("path,circle,ellipse,rect,line,polyline,polygon")].forEach((shape, index) => {
-            const stroke = shape.getAttribute("stroke");
-            const fill = shape.getAttribute("fill");
-            if (activeGalleryStrokeStyle === "colored-outline") {
-                if (stroke && stroke !== "none") shape.setAttribute("stroke", galleryStylePalette[index % galleryStylePalette.length]);
-                if (!fill || fill === "none") shape.setAttribute("fill", "none");
-            } else if (activeGalleryStrokeStyle === "glassmorphism") {
-                shape.setAttribute("stroke", "rgba(255,255,255,.92)");
-                shape.setAttribute("fill", "rgba(96,165,250,.22)");
-                shape.setAttribute("fill-opacity", ".8");
-                shape.setAttribute("opacity", ".82");
-            }
-        });
-        return new XMLSerializer().serializeToString(root);
-    }
-
-    const styleStudioButton = document.getElementById("style-studio-button");
-    const styleStudioPanel = document.getElementById("style-studio-panel");
-    const styleStudioChoices = document.querySelectorAll("[data-gallery-visual-style]");
-    styleStudioButton?.addEventListener("click", () => {
-        const isOpen = styleStudioPanel?.hidden === false;
-        if (styleStudioPanel) styleStudioPanel.hidden = isOpen;
-        styleStudioButton.setAttribute("aria-expanded", String(!isOpen));
-    });
-    styleStudioChoices.forEach(button => button.addEventListener("click", () => {
-        const nextStyle = button.dataset.galleryVisualStyle;
-        if (!galleryStyleNames.includes(nextStyle)) return;
-        activeGalleryStrokeStyle = nextStyle;
-        styleStudioChoices.forEach(choice => {
-            const selected = choice === button;
-            choice.classList.toggle("active", selected);
-            choice.setAttribute("aria-pressed", String(selected));
-        });
-        updateGlobalCustomizationState(false);
-    }));
-
-    document.getElementById("restore-gallery-original-style")?.addEventListener("click", () => {
-        activeGalleryStrokeStyle = "line";
-        styleStudioChoices.forEach(choice => {
-            choice.classList.remove("active");
-            choice.setAttribute("aria-pressed", "false");
-        });
-        updateGlobalCustomizationState(false);
-    });
-
     function updateGlobalCustomizationState(save = true) {
         const color = globalIconColor.value ||
             (document.body.classList.contains("light-theme") ? "#000000" : "#ffffff");
@@ -1623,7 +1539,6 @@
                 }
             });
 
-            applyGalleryStrokeStyleToElement(svg);
         });
 
         // Keep the open preview drawer synced with global color and stroke width
@@ -10578,14 +10493,12 @@ function getSelectedFinishCategories() {
             return;
         }
 
-        const svgString = applyGalleryStrokeStyleToSVG(
-            generateSVGFromShapes(
-                safeExportShapes,
-                activeExportColor,
-                exportFromHome && activeExportColor === "original"
-                    ? galleryColor
-                    : null
-            )
+        const svgString = generateSVGFromShapes(
+            safeExportShapes,
+            activeExportColor,
+            exportFromHome && activeExportColor === "original"
+                ? galleryColor
+                : null
         );
 
         if (activeExportFormat === "svg") {
@@ -11973,9 +11886,7 @@ function getSelectedFinishCategories() {
             const files = [];
             for (const selectionKey of names) {
                 const originalSvg = await getMultiExportSVG(selectionKey);
-                const svg = applyGalleryStrokeStyleToSVG(
-                    applyMultiExportColor(originalSvg, multiExportColor)
-                );
+                const svg = applyMultiExportColor(originalSvg, multiExportColor);
                 const value = selectionKey.slice(selectionKey.indexOf(":") + 1);
                 const project = selectionKey.startsWith("project:")
                     ? projectManager.projects.find(item => String(item.id) === value)
@@ -12870,7 +12781,6 @@ function getSelectedFinishCategories() {
             `stroke-width="${stroke}"`
         );
 
-        svg = applyGalleryStrokeStyleToSVG(svg);
         return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
     }
 
