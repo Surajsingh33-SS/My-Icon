@@ -53,6 +53,11 @@ function play(element,value){
  const record={animations,restore};active.set(element,record);animations.forEach(a=>a.play());return record;
 }
 function pauseAll(){active.forEach(r=>r.animations.forEach(a=>{try{a.pause();}catch{}}));}
+function resume(element,value){
+ const record=active.get(element);
+ if(record){record.animations.forEach(a=>{try{a.play();}catch{}});return record;}
+ return value?play(element,value):null;
+}
 function resumeAll(){active.forEach(r=>r.animations.forEach(a=>{try{a.play();}catch{}}));}
 function appendSvgAnimations(element,value){
  const c=compileRecipe(value);if(!element||!c.steps.length||!c.totalMs)return;
@@ -71,5 +76,5 @@ function appendSvgAnimations(element,value){
   else if(s.type==="draw"&&typeof element.getTotalLength==="function"){try{const length=element.getTotalLength();if(Number.isFinite(length)&&length>0){element.setAttribute("stroke-dasharray",String(length));element.setAttribute("stroke-dashoffset",String(length));add("animate",{attributeName:"stroke-dashoffset",begin:"0s",dur,values:length+";"+length+";0;0",keyTimes:"0;"+start+";"+end+";1",repeatCount:repeat,fill:"freeze"});}}catch{}}
  }
 }
-return Object.freeze({version:3,normalizeRecipe,appendStep,compileRecipe,play,stop,pauseAll,resumeAll,appendSvgAnimations});
+return Object.freeze({version:3,normalizeRecipe,appendStep,compileRecipe,play,stop,pauseAll,resume,resumeAll,appendSvgAnimations});
 });
