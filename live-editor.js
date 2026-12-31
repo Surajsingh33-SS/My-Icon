@@ -134,10 +134,10 @@
     else if(type==="ellipse")el=make("ellipse",{...common,cx,cy,rx:60,ry:36});
     else if(type==="polygon")el=make("polygon",{...common,points:polygonPoints(cx,cy,50,50,5)}),el.dataset.sides="5";
     else if(type==="line")el=make("line",{...common,x1:cx-55,y1:cy+35,x2:cx+55,y2:cy-35});
-    else if(type==="curve")el=make("path",{...common,d:`M ${cx-60} ${cy} A 60 60 0 0 1 ${cx+60} ${cy}`});
-    else if(type==="bezier")el=make("path",{...common,d:`M ${cx-60} ${cy+25} C ${cx-30} ${cy-55} ${cx+30} ${cy-55} ${cx+60} ${cy+25}`});
-    else if(type==="ellipse-arc")el=make("path",{...common,d:`M ${cx-65} ${cy} A 65 38 0 0 1 ${cx+65} ${cy}`});
-    else if(type==="path")el=make("path",{...common,d:`M ${cx-55} ${cy+30} L ${cx-20} ${cy-30} L ${cx+15} ${cy+25} L ${cx+55} ${cy-35}`});
+    else if(type==="curve"){el=make("path",common);updateGeometryPath(el,{kind:"curve",cx,cy,radius:60,startAngle:Math.PI,endAngle:0,sweep:1});}
+    else if(type==="bezier"){el=make("path",common);updateGeometryPath(el,{kind:"bezier",p0:{x:cx-60,y:cy+25},c1:{x:cx-30,y:cy-55},c2:{x:cx+30,y:cy-55},p3:{x:cx+60,y:cy+25}});}
+    else if(type==="ellipse-arc"){el=make("path",common);updateGeometryPath(el,{kind:"ellipse-arc",cx,cy,rx:65,ry:38,rotation:0,startAngle:Math.PI,endAngle:0,sweep:1});}
+    else if(type==="path"){el=make("path",common);updateGeometryPath(el,{kind:"points",points:[{x:cx-55,y:cy+30},{x:cx-20,y:cy-30},{x:cx+15,y:cy+25},{x:cx+55,y:cy-35}]});}
     else if(type==="cutout")el=make("path",{...common,d:`M ${cx-45} ${cy} A 45 45 0 1 0 ${cx+45} ${cy} A 45 45 0 1 0 ${cx-45} ${cy} M ${cx-18} ${cy} A 18 18 0 1 1 ${cx+18} ${cy} A 18 18 0 1 1 ${cx-18} ${cy}`,"fill-rule":"evenodd"});
     else return;
     snapshot();layer.append(el);register(el,type[0].toUpperCase()+type.slice(1)+" "+(++sequence));selectShape(el);updateCount();$("editor-status").textContent="Shape placed";
