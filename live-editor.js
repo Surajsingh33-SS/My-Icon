@@ -32,7 +32,7 @@
   function selectShape(el){selected=el;layer.querySelectorAll("[data-shape]").forEach(s=>s.classList.toggle("selected",s===el));$("selection-empty").hidden=!!el;$("selection-details").hidden=!el;$("selected-name").textContent=el?(el.dataset.name||el.tagName.toLowerCase()):"Shape selected";
     if(el){
       const tag=el.tagName.toLowerCase(),box=(()=>{try{return el.getBBox();}catch{return {width:100,height:100};}})();
-      inspector.sides.disabled=tag!=="polygon";inspector.sides.value=el.dataset.sides||5;
+      inspector.sides.disabled=tag!=="polygon";inspector.sides.value=el.dataset.sides||4;
       inspector.width.value=Math.max(2,Math.round(box.width||100));inspector.height.value=Math.max(2,Math.round(box.height||100));
       setValue(controls.fill,el.getAttribute("fill")==="none"?"#ffffff":el.getAttribute("fill")||"#ffffff");setValue(controls.stroke,el.getAttribute("stroke")==="none"?"#ffffff":el.getAttribute("stroke")||"#ffffff");controls.strokeWidth.value=el.getAttribute("stroke-width")||3;["animation","duration","delay","intensity","easing","repeat","direction"].forEach(k=>{if(el.dataset[k]!==undefined)controls[k].value=el.dataset[k];});$("object-name").value=el.dataset.name||"";syncOutputs();}
     renderTracks();
@@ -42,7 +42,7 @@
   function updateCount(){$("shape-count").textContent=shapes.length+" object"+(shapes.length===1?"":"s");}
   function renderTracks(){const list=$("animation-list");list.replaceChildren();const animated=shapes.filter(s=>s.dataset.animation&&s.dataset.animation!=="none");if(!animated.length){const p=document.createElement("p");p.textContent="No animated objects yet. Select an object and choose an effect.";list.append(p);return;}animated.forEach(el=>{const row=document.createElement("div");row.className="animation-track";const name=document.createElement("strong");name.textContent=el.dataset.name||el.tagName.toLowerCase();const info=document.createElement("span");info.textContent=(el.dataset.animation||"").toUpperCase()+" · "+(el.dataset.duration||2)+"s";row.append(name,info);row.addEventListener("click",()=>selectShape(el));list.append(row);});}
   function register(el,name){el.dataset.shape="true";el.dataset.name=name||("Object "+(++sequence));shapes.push(el);}
-  function polygonPoints(cx,cy,rx,ry,sides){const n=Math.max(3,Math.min(24,Math.round(Number(sides)||5)));return Array.from({length:n},(_,i)=>{const a=-Math.PI/2+i*Math.PI*2/n;return (cx+Math.cos(a)*rx).toFixed(2)+","+(cy+Math.sin(a)*ry).toFixed(2);}).join(" ");}
+  function polygonPoints(cx,cy,rx,ry,sides){const n=Math.max(3,Math.min(24,Math.round(Number(sides)||4)));if(n===4)return [(cx-rx)+","+(cy-ry),(cx+rx)+","+(cy-ry),(cx+rx)+","+(cy+ry),(cx-rx)+","+(cy+ry)].map(p=>p.split(",").map(v=>Number(v).toFixed(2)).join(",")).join(" ");return Array.from({length:n},(_,i)=>{const a=-Math.PI/2+i*Math.PI*2/n;return (cx+Math.cos(a)*rx).toFixed(2)+","+(cy+Math.sin(a)*ry).toFixed(2);}).join(" ");}
   function createDroppedShape(type,p){
     const cx=Math.max(30,Math.min(450,p.x)),cy=Math.max(30,Math.min(450,p.y)),w=type==="line"?110:100,h=type==="line"?0:100;
     const common=strokeAttrs();
@@ -50,7 +50,7 @@
     if(type==="rect")el=make("rect",{...common,x:cx-w/2,y:cy-h/2,width:w,height:h,rx:5});
     else if(type==="circle")el=make("circle",{...common,cx,cy,r:50});
     else if(type==="ellipse")el=make("ellipse",{...common,cx,cy,rx:60,ry:36});
-    else if(type==="polygon")el=make("polygon",{...common,points:polygonPoints(cx,cy,50,50,5)}),el.dataset.sides="5";
+    else if(type==="polygon")el=make("polygon",{...common,points:polygonPoints(cx,cy,50,50,4)}),el.dataset.sides="4";
     else if(type==="line")el=make("line",{...common,x1:cx-55,y1:cy+35,x2:cx+55,y2:cy-35});
     else if(type==="curve")el=make("path",{...common,d:`M ${cx-60} ${cy} A 60 60 0 0 1 ${cx+60} ${cy}`});
     else if(type==="bezier")el=make("path",{...common,d:`M ${cx-60} ${cy+25} C ${cx-30} ${cy-55} ${cx+30} ${cy-55} ${cx+60} ${cy+25}`});
@@ -64,7 +64,7 @@
     if(!selected)return;
     const tag=selected.tagName.toLowerCase(),w=Math.max(2,Math.min(480,Number(inspector.width.value)||2)),h=Math.max(2,Math.min(480,Number(inspector.height.value)||2));
     snapshot();
-    if(tag==="polygon"){const b=selected.getBBox();const cx=b.x+b.width/2,cy=b.y+b.height/2;selected.dataset.sides=String(Math.max(3,Math.min(24,Math.round(Number(inspector.sides.value)||5))));selected.setAttribute("points",polygonPoints(cx,cy,w/2,h/2,selected.dataset.sides));}
+    if(tag==="polygon"){const b=selected.getBBox();const cx=b.x+b.width/2,cy=b.y+b.height/2;selected.dataset.sides=String(Math.max(3,Math.min(24,Math.round(Number(inspector.sides.value)||4))));selected.setAttribute("points",polygonPoints(cx,cy,w/2,h/2,selected.dataset.sides));}
     else if(tag==="rect"){const b=selected.getBBox();selected.setAttribute("x",b.x);selected.setAttribute("y",b.y);selected.setAttribute("width",w);selected.setAttribute("height",h);}
     else if(tag==="circle"){const b=selected.getBBox();selected.setAttribute("cx",b.x+b.width/2);selected.setAttribute("cy",b.y+b.height/2);selected.setAttribute("r",Math.min(w,h)/2);}
     else if(tag==="ellipse"){const b=selected.getBBox();selected.setAttribute("cx",b.x+b.width/2);selected.setAttribute("cy",b.y+b.height/2);selected.setAttribute("rx",w/2);selected.setAttribute("ry",h/2);}
