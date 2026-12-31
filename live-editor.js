@@ -29,7 +29,7 @@
   }
   // Static Editor's artboard is 24 units; Live Editor uses 480.
   // Scaling by 20 preserves the same visual handle proportions.
-  const HANDLE_SCALE=20;
+  const HANDLE_SCALE=23;
   function readLiveGeometry(el){
     try{
       const stored=JSON.parse(el.getAttribute("data-live-geometry")||"null");
@@ -39,7 +39,7 @@
     const d=el.getAttribute("d")||"",name=(el.dataset.name||"").toLowerCase();
     const values=d.match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi)?.map(Number)||[];
     let inferred=null;
-    if(name.includes("ellipse arc")&&/\bA\b/i.test(d)&&values.length>=9){
+    if((name.includes("ellipse arc")||name.includes("ellipse-arc"))&&/\bA\b/i.test(d)&&values.length>=9){
       const x1=values[0],y1=values[1],x2=values[values.length-2],y2=values[values.length-1];
       inferred={kind:"ellipse-arc",cx:(x1+x2)/2,cy:(y1+y2)/2,rx:Math.abs(values[2]),ry:Math.abs(values[3]),rotation:(values[4]||0)*Math.PI/180,startAngle:x1<=x2?Math.PI:0,endAngle:x1<=x2?0:Math.PI,sweep:values[6]??1};
     }else if(name.startsWith("curve")&&/\bA\b/i.test(d)&&values.length>=9){
@@ -315,14 +315,14 @@
         }else if(selected.tagName.toLowerCase()==="rect"){
           const x=n("x"),y=n("y"),w=n("width"),h=n("height");
           if(d.action==="corner-radius"){
-            const radius=Math.max(0,Math.min(Math.min(w,h)/2,p.x-x));
+            const rawRadius=Math.max(0,Math.min(Math.min(w,h)/2,p.x-x));const radius=Math.round(rawRadius/(.2*HANDLE_SCALE))*(.2*HANDLE_SCALE);
             selected.setAttribute("rx",radius);selected.setAttribute("ry",radius);
           }else{
             let nx=x,ny=y,nw=w,nh=h;
-            if(d.action.includes("e"))nw=Math.max(4,w+dx);
-            if(d.action.includes("s"))nh=Math.max(4,h+dy);
-            if(d.action.includes("w")){nw=Math.max(4,w-dx);nx=x+(w-nw);}
-            if(d.action.includes("n")){nh=Math.max(4,h-dy);ny=y+(h-nh);}
+            if(d.action.includes("e"))nw=Math.max(.5*HANDLE_SCALE,w+dx);
+            if(d.action.includes("s"))nh=Math.max(.5*HANDLE_SCALE,h+dy);
+            if(d.action.includes("w")){nw=Math.max(.5*HANDLE_SCALE,w-dx);nx=x+(w-nw);}
+            if(d.action.includes("n")){nh=Math.max(.5*HANDLE_SCALE,h-dy);ny=y+(h-nh);}
             selected.setAttribute("x",nx);selected.setAttribute("y",ny);
             selected.setAttribute("width",nw);selected.setAttribute("height",nh);
             const maxRadius=Math.min(nw,nh)/2;
@@ -371,7 +371,7 @@
         }else if(g.kind==="points"){
           const index=Number(d.action.slice(6));
           if(Number.isInteger(index)&&g.points[index]){
-            g.points[index].x+=dx;g.points[index].y+=dy;
+            g.points[index].x=Math.round((g.points[index].x+dx)/(.1*HANDLE_SCALE))*(.1*HANDLE_SCALE);g.points[index].y=Math.round((g.points[index].y+dy)/(.1*HANDLE_SCALE))*(.1*HANDLE_SCALE);
           }
         }
         updateGeometryPath(selected,g);
