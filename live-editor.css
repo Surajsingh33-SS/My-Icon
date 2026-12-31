@@ -183,3 +183,12 @@ button{color:inherit}
 .sidebar-canvas-controls .float-zoom-level{grid-column:span 2}
 .keyframe-timeline{order:2;margin:0 16px 12px}
 @media(max-width:760px){.sidebar-canvas-controls{grid-template-columns:repeat(4,minmax(0,1fr));margin:12px}.canvas-workspace{padding:10px}.canvas-workspace .canvas-frame{width:min(480px,100%,min(60vh,60vw))}}
+
+/* Animation playback and time-range controls belong in the right sidebar; the ruler and scrubber remain below the canvas. */
+.properties-panel > .timeline-toolbar{display:flex;flex-direction:column;align-items:stretch;gap:12px;margin:12px 14px;padding:12px;border:1px solid var(--border-subtle);border-radius:10px;background:var(--bg-surface)}
+.properties-panel > .timeline-toolbar>div:first-child{display:flex;flex-direction:column;gap:5px}
+.properties-panel .timeline-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.properties-panel .timeline-actions #timeline-play{grid-column:1/-1;width:100%}
+.properties-panel .timeline-actions label{justify-content:space-between;gap:5px;min-width:0}
+.properties-panel .timeline-actions input{width:58px;max-width:58px}
+@media(max-width:760px){.properties-panel > .timeline-toolbar{margin:10px;padding:10px}.properties-panel .timeline-actions{grid-template-columns:1fr 1fr}}
