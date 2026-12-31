@@ -324,6 +324,27 @@
   function setTool(next){tool=next;document.querySelectorAll(".tool").forEach(b=>{const active=b.dataset.tool===tool;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});canvas.style.cursor=tool==="none"?"default":"crosshair";}
   function setValue(input,value){if(!input)return;if(input.type==="color"){if(/^#[0-9a-f]{6}$/i.test(value||""))input.value=value;}else input.value=value;}
   function readTrackData(el,key){try{return JSON.parse(el?.dataset?.[key]||"null");}catch{return null;}}
+  function configureDrawingReveal(el){
+    if(!el||typeof el.getTotalLength!=="function"||el.tagName.toLowerCase()==="g")return false;
+    const createdAt=Number(el.dataset.timelineCreatedAt)||timelineTime;
+    const delay=Math.max(0,Number(el.dataset.delay)||0);
+    el.dataset.drawingPath=JSON.stringify({kind:"stroke-reveal",startTime:createdAt+delay});
+    el.dataset.drawingSpeed=JSON.stringify({duration:Math.max(.05,Number(el.dataset.duration)||2),easing:el.dataset.easing||"ease-in-out"});
+    if(el.dataset.drawingBaseFillOpacity===undefined)el.dataset.drawingBaseFillOpacity=el.getAttribute("fill-opacity")||"1";
+    return true;
+  }
+  function applyDrawingTrack(el,time){
+    const path=readTrackData(el,"drawingPath"),speed=readTrackData(el,"drawingSpeed");
+    if(!path||!speed||typeof el.getTotalLength!=="function")return;
+    const progress=window.LiveIconAnimation?.evaluateDrawingProgress(path,speed,time);
+    if(progress===null||progress===undefined)return;
+    let length=0;try{length=el.getTotalLength();}catch{return;}
+    if(!Number.isFinite(length)||length<=0)return;
+    el.setAttribute("stroke-dasharray",String(length));
+    el.setAttribute("stroke-dashoffset",String(length*(1-progress)));
+    const fill=el.getAttribute("fill");
+    if(fill&&fill!=="none")el.setAttribute("fill-opacity",String((Number(el.dataset.drawingBaseFillOpacity)||0)*progress));
+  }
   function configureElasticArc(el){
     const geometry=readLiveGeometry(el);if(!geometry||geometry.kind!=="curve")return false;
     if(!el.dataset.motionPath)el.dataset.motionPath=JSON.stringify({kind:"circular-endpoints",cx:geometry.cx,cy:geometry.cy,radius:geometry.radius,startAngle:geometry.startAngle,endAngle:geometry.endAngle,sweep:geometry.sweep??1,startTime:timelineTime,duration:timelineDuration,direction:1});
@@ -400,7 +421,7 @@
   }
   function selectShape(el){selectShapes(el?[el]:[],el);}
   function toggleShapeSelection(el){const next=selectedShapes.includes(el)?selectedShapes.filter(item=>item!==el):[...selectedShapes,el];selectShapes(next,el);return next.includes(el);}
-  function applyAnimation(el){["pulse","float","rotate","bounce","shake","fade","swing","draw"].forEach(a=>el.classList.remove("anim-"+a));const a=el.dataset.animation||"none";el.style.animation="none";if(a==="none"||a==="elastic-arc")return;el.classList.add("anim-"+a);el.style.animationName="live-"+a;el.style.animationDuration=(el.dataset.duration||2)+"s";el.style.animationDelay=(el.dataset.delay||0)+"s";el.style.animationTimingFunction=el.dataset.easing||"ease-in-out";el.style.animationIterationCount=el.dataset.repeat||"infinite";el.style.animationDirection=el.dataset.direction||"normal";el.style.animationPlayState=previewing?"running":"paused";el.style.setProperty("--anim-distance",(el.dataset.intensity||12)+"px");el.style.setProperty("--anim-distance-negative","-"+(el.dataset.intensity||12)+"px");el.style.setProperty("--anim-angle",(el.dataset.intensity||12)+"deg");el.style.setProperty("--anim-angle-negative","-"+(el.dataset.intensity||12)+"deg");if(a==="draw"){try{el.style.setProperty("--draw-length",String(el.getTotalLength()));}catch{el.style.setProperty("--draw-length","1000");}}}
+  function applyAnimation(el){["pulse","float","rotate","bounce","shake","fade","swing","draw"].forEach(a=>el.classList.remove("anim-"+a));const a=el.dataset.animation||"none";el.style.animation="none";if(a==="none"||a==="elastic-arc"||a==="draw")return;el.classList.add("anim-"+a);el.style.animationName="live-"+a;el.style.animationDuration=(el.dataset.duration||2)+"s";el.style.animationDelay=(el.dataset.delay||0)+"s";el.style.animationTimingFunction=el.dataset.easing||"ease-in-out";el.style.animationIterationCount=el.dataset.repeat||"infinite";el.style.animationDirection=el.dataset.direction||"normal";el.style.animationPlayState=previewing?"running":"paused";el.style.setProperty("--anim-distance",(el.dataset.intensity||12)+"px");el.style.setProperty("--anim-distance-negative","-"+(el.dataset.intensity||12)+"px");el.style.setProperty("--anim-angle",(el.dataset.intensity||12)+"deg");el.style.setProperty("--anim-angle-negative","-"+(el.dataset.intensity||12)+"deg");if(a==="draw"){try{el.style.setProperty("--draw-length",String(el.getTotalLength()));}catch{el.style.setProperty("--draw-length","1000");}}}
   function applyProperties(changedControl){
     if(!selected)return;snapshot();
     const targets=selectedShapes.length?selectedShapes:[selected];
@@ -415,6 +436,7 @@
         if(changedControl===controls.animation&&controls.animation.value==="elastic-arc"&&!configureElasticArc(el)){
           el.dataset.animation="none";controls.animation.value="none";$("editor-status").textContent="Elastic Arc works with circular curve shapes only.";
         }
+        if(controls.animation.value==="draw")configureDrawingReveal(el);
         applyAnimation(el);
       }
     });
@@ -468,13 +490,13 @@
     Object.entries(attrs).forEach(([k,v])=>{if(v!==undefined)el.setAttribute(k,v);});if(geometry)updateGeometryPath(el,geometry);
   }
   function renderTimelineAt(time){
-    shapes.forEach(el=>{applyKeyframesToElement(el,time);applyMotionTracks(el,time);const createdAt=Number(el.dataset.timelineCreatedAt)||0;if(time+0.001<createdAt)el.setAttribute("data-timeline-hidden","true");else el.removeAttribute("data-timeline-hidden");});
+    shapes.forEach(el=>{applyKeyframesToElement(el,time);applyMotionTracks(el,time);applyDrawingTrack(el,time);const createdAt=Number(el.dataset.timelineCreatedAt)||0;if(time+0.001<createdAt)el.setAttribute("data-timeline-hidden","true");else el.removeAttribute("data-timeline-hidden");});
     timelinePreviewLayer.replaceChildren();
     timelineArchives.forEach(record=>{
       if(shapes.some(el=>el.dataset.timelineId===record.id))return;
       if(time+0.001<record.createdAt||time+0.001>=record.deletedAt)return;
       const clone=record.element.cloneNode(true);clone.classList.remove("selected");clone.removeAttribute("data-timeline-hidden");clone.style.pointerEvents="none";
-      applyKeyframesToElement(clone,time);applyMotionTracks(clone,time);timelinePreviewLayer.append(clone);
+      applyKeyframesToElement(clone,time);applyMotionTracks(clone,time);applyDrawingTrack(clone,time);timelinePreviewLayer.append(clone);
     });
     if(selected)selectShape(selected);drawSelectionHandles();
   }
