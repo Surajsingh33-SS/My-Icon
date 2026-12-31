@@ -113,3 +113,22 @@ test("one-step preview ignores the saved repeat count and runs once",()=>{
   assert.equal(animationCalls,1);
   assert.equal(repeatCount,1);
 });
+
+test("resuming after a one-step preview restores the full recipe",()=>{
+  const api=require("../animation-engine.js");
+  let animationCalls=0,lastDuration=0;
+  const element={
+    style:{strokeDasharray:"",strokeDashoffset:""},
+    getAttribute(){return "";},
+    animate(frames,timing){animationCalls++;lastDuration=timing.duration;return{play(){},pause(){},cancel(){}};}
+  };
+  const recipe={repeat:"infinite",steps:[
+    {type:"pulse",duration:.4},
+    {type:"spin",duration:1.1}
+  ]};
+  api.previewStep(element,recipe,0);
+  assert.equal(lastDuration,400);
+  api.resume(element,recipe);
+  assert.equal(animationCalls,2);
+  assert.equal(lastDuration,1500);
+});
