@@ -58,7 +58,7 @@
       inferred={kind:"curve",cx,cy,radius:Math.abs(values[2]),startAngle:Math.atan2(y1-cy,x1-cx),endAngle:Math.atan2(y2-cy,x2-cx),sweep:values[6]};
     }else if(commands.length===2&&commands[0]==="M"&&commands[1]==="C"&&values.length===8){
       inferred={kind:"bezier",p0:{x:values[0],y:values[1]},c1:{x:values[2],y:values[3]},c2:{x:values[4],y:values[5]},p3:{x:values[6],y:values[7]}};
-    }else if(name.startsWith("path")&&commands.length>=3&&commands.every(c=>c==="M"||c==="L"||c==="Z")&&values.length>=4&&values.length%2===0){
+    }else if(name.startsWith("path")&&commands.length>=2&&commands.every(c=>c==="M"||c==="L"||c==="Z")&&values.length>=4&&values.length%2===0){
       const points=[];for(let i=0;i<values.length;i+=2)points.push({x:values[i],y:values[i+1]});
       inferred={kind:"points",points};
     }
@@ -106,8 +106,14 @@
       const cursors={"start":"grab","end":"grab","rotate-a":"grab","rotate-b":"grab","radius":"ns-resize","rx":"ew-resize","ry":"ns-resize","p0":"move","p3":"move","c1":"move","c2":"move","nw":"nwse-resize","n":"ns-resize","ne":"nesw-resize","e":"ew-resize","se":"nwse-resize","s":"ns-resize","sw":"nesw-resize","w":"ew-resize","corner-radius":"ew-resize"};
       hit.style.cursor=cursors[action]||"move";
       if(kind==="line"||kind==="curve"){
-        hit.addEventListener("pointerenter",()=>hover.setAttribute("opacity","1"));
-        hit.addEventListener("pointerleave",()=>hover.setAttribute("opacity","0"));
+        hit.addEventListener("pointerenter",()=>{
+          hover.setAttribute("opacity","1");
+          if(kind==="line")visible.setAttribute("r",.42*HANDLE_SCALE);
+        });
+        hit.addEventListener("pointerleave",()=>{
+          hover.setAttribute("opacity","0");
+          if(kind==="line")visible.setAttribute("r",.32*HANDLE_SCALE);
+        });
       }
       selectionUI.append(hover,visible,hit);
     };
@@ -126,13 +132,16 @@
       return;
     }
     if(tag==="circle"){
-      addHandle(Number(selected.getAttribute("cx"))+Number(selected.getAttribute("r")),Number(selected.getAttribute("cy")),"radius","#10131a",.32,.85,"basic");
+      const cx=Number(selected.getAttribute("cx")),cy=Number(selected.getAttribute("cy"));
+      addHandle(cx+Number(selected.getAttribute("r")),cy,"radius","#10131a",.32,.85,"basic");
+      if(handleDrag?.kind==="basic"){addGuide(0,cy,480,cy,"#FBBF24");addGuide(cx,0,cx,480,"#FBBF24");}
       return;
     }
     if(tag==="ellipse"){
       const cx=Number(selected.getAttribute("cx")),cy=Number(selected.getAttribute("cy"));
       addHandle(cx+Number(selected.getAttribute("rx")),cy,"rx","#10131a",.32,.85,"basic");
       addHandle(cx,cy+Number(selected.getAttribute("ry")),"ry","#10131a",.32,.85,"basic");
+      if(handleDrag?.kind==="basic"){addGuide(0,cy,480,cy,"#FBBF24");addGuide(cx,0,cx,480,"#FBBF24");}
       return;
     }
     // Static Editor's five-handle circular-arc model: two endpoints,
@@ -201,7 +210,7 @@
       const x=Number(selected.getAttribute("x")),y=Number(selected.getAttribute("y")),w=Number(selected.getAttribute("width")),h=Number(selected.getAttribute("height")),rx=Number(selected.getAttribute("rx"))||0;
       const points={nw:[x,y],n:[x+w/2,y],ne:[x+w,y],e:[x+w,y+h/2],se:[x+w,y+h],s:[x+w/2,y+h],sw:[x,y+h],w:[x,y+h/2]};
       Object.entries(points).forEach(([name,pt])=>addHandle(pt[0],pt[1],name,"#10131a",.32,.85,"basic"));
-      if(rx>0)addHandle(x+rx,y,"corner-radius","#10131a",.32,.85,"basic");
+      addHandle(x+rx,y,"corner-radius","#10131a",.32,.85,"basic");
       return;
     }
     // Unknown imported SVG nodes retain a regular resize frame.
