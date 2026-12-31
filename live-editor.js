@@ -15,7 +15,7 @@
   marqueeLayer.append(marqueeBox);
   const selectionUI=make("g",{id:"selection-handles","pointer-events":"all"});
   canvas.append(guides,marqueeLayer,selectionUI);
-  let handleDrag=null,bodyDrag=null;
+  let handleDrag=null,bodyDrag=null,activeCornerIndex=null;
   const handleNames=["nw","n","ne","e","se","s","sw","w"];
   function drawGuides(){
     guides.replaceChildren();
@@ -82,6 +82,31 @@
   function writeLiveGeometry(el,geometry){el.setAttribute("data-live-geometry",JSON.stringify(geometry));}
   function cloneGeometry(value){return value?JSON.parse(JSON.stringify(value)):null;}
   function fmt(n){return Number(Number(n).toFixed(3));}
+  function polygonVertices(el){
+    const raw=(el?.getAttribute("points")||"").trim().split(/[\\s,]+/).map(Number),vertices=[];
+    for(let i=0;i+1<raw.length;i+=2)vertices.push({x:raw[i],y:raw[i+1]});
+    return vertices;
+  }
+  function polygonCornerAngle(vertices,index){
+    const count=vertices.length,prev=vertices[(index-1+count)%count],current=vertices[index],next=vertices[(index+1)%count];
+    const ax=prev.x-current.x,ay=prev.y-current.y,bx=next.x-current.x,by=next.y-current.y;
+    const denom=Math.hypot(ax,ay)*Math.hypot(bx,by);
+    return denom?Math.acos(Math.max(-1,Math.min(1,(ax*bx+ay*by)/denom)))*180/Math.PI:90;
+  }
+  function setPolygonCornerAngle(el,index,degrees){
+    const vertices=polygonVertices(el),count=vertices.length;
+    if(count<3||!Number.isInteger(index)||!vertices[index])return false;
+    const prev=vertices[(index-1+count)%count],current=vertices[index],next=vertices[(index+1)%count];
+    const midpoint={x:(prev.x+next.x)/2,y:(prev.y+next.y)/2};
+    const dx=current.x-midpoint.x,dy=current.y-midpoint.y,length=Math.hypot(dx,dy);
+    const chord=Math.hypot(next.x-prev.x,next.y-prev.y);
+    if(length<1e-6||chord<1e-6)return false;
+    const angle=Math.max(1,Math.min(179,Number(degrees)))*Math.PI/180;
+    const distance=chord/(2*Math.tan(angle/2));
+    vertices[index]={x:midpoint.x+dx/length*distance,y:midpoint.y+dy/length*distance};
+    el.setAttribute("points",vertices.map(v=>fmt(v.x)+","+fmt(v.y)).join(" "));
+    return true;
+  }
   function normalizedArcDelta(start,end,sweep=1){
     let delta=end-start;
     if(sweep===1){while(delta<0)delta+=Math.PI*2;while(delta>=Math.PI*2)delta-=Math.PI*2;}
@@ -280,7 +305,7 @@
   function syncOutputs(){$("stroke-width-value").textContent=controls.strokeWidth.value;$("duration-value").textContent=Number(controls.duration.value).toFixed(2).replace(/0+$/,"").replace(/\.$/,"")+"s";$("delay-value").textContent=Number(controls.delay.value)+"s";$("intensity-value").textContent=controls.intensity.value;}
   function selectShapes(elements,primary=elements[0]||null){
     selectedShapes=[...new Set(elements)].filter(el=>shapes.includes(el));
-    selected=selectedShapes.includes(primary)?primary:(selectedShapes[0]||null);
+    const nextSelected=selectedShapes.includes(primary)?primary:(selectedShapes[0]||null);\n    if(nextSelected!==selected)activeCornerIndex=null;\n    selected=nextSelected;
     layer.querySelectorAll("[data-shape]").forEach(el=>el.classList.toggle("selected",selectedShapes.includes(el)));
     drawSelectionHandles();$("selection-empty").hidden=!selected;$("selection-details").hidden=!selected;
     if(selected){
@@ -288,7 +313,7 @@
       const name=selected.dataset.name||tag;
       $("selected-name").textContent=selectedShapes.length>1?selectedShapes.length+" objects selected · "+name:name;
       inspector.sides.disabled=tag!=="polygon";inspector.sides.value=selected.dataset.sides||5;
-      inspector.width.value=Math.max(2,Math.round(box.width||100));inspector.height.value=Math.max(2,Math.round(box.height||100));
+      inspector.width.value=Math.max(2,Math.round(box.width||100));inspector.height.value=Math.max(2,Math.round(box.height||100));\n      const angleField=$("polygon-corner-angle"),angleRow=$("polygon-corner-angle-row");\n      const showAngle=tag==="polygon"&&selectedShapes.length===1&&activeCornerIndex!==null&&polygonVertices(selected).length>activeCornerIndex;\n      if(angleRow)angleRow.hidden=!showAngle;\n      if(showAngle&&angleField)angleField.value=String(Math.round(polygonCornerAngle(polygonVertices(selected),activeCornerIndex)*10)/10);
       setValue(controls.fill,selected.getAttribute("fill")==="none"?"#ffffff":selected.getAttribute("fill")||"#ffffff");
       setValue(controls.stroke,selected.getAttribute("stroke")==="none"?"#ffffff":selected.getAttribute("stroke")||"#ffffff");
       controls.strokeWidth.value=selected.getAttribute("stroke-width")||3;
@@ -356,7 +381,17 @@
   canvas.addEventListener("dragover",e=>{if(e.dataTransfer.types.includes("text/plain")){e.preventDefault();e.dataTransfer.dropEffect="copy";canvasFrame.classList.add("drag-over");}});
   canvas.addEventListener("dragleave",e=>{if(!canvas.contains(e.relatedTarget))canvasFrame.classList.remove("drag-over");});
   canvas.addEventListener("drop",e=>{e.preventDefault();canvasFrame.classList.remove("drag-over");const type=e.dataTransfer.getData("text/plain");if(["rect","circle","ellipse","polygon","line","curve","bezier","ellipse-arc","path"].includes(type)){createDroppedShape(type,point(e));setTool("none");}});
-  [inspector.sides,inspector.width,inspector.height].forEach(input=>input.addEventListener("change",updateGeometry));
+  [inspector.sides,inspector.width,inspector.height].forEach(input=>input.addEventListener("change",updateGeometry));\n  $("polygon-corner-angle")?.addEventListener("change",()=>{
+    if(!selected||selected.tagName.toLowerCase()!=="polygon"||activeCornerIndex===null)return;
+    const value=Number($("polygon-corner-angle").value);
+    if(!Number.isFinite(value))return;
+    snapshot();
+    if(setPolygonCornerAngle(selected,activeCornerIndex,value)){
+      $("polygon-corner-angle").value=String(Math.round(polygonCornerAngle(polygonVertices(selected),activeCornerIndex)*10)/10);
+      drawSelectionHandles();$("editor-status").textContent="Corner angle updated";
+    }
+  });
+
   Object.values(controls).forEach(input=>input.addEventListener("input",()=>{syncOutputs();applyProperties();}));
   $("object-name").addEventListener("change",()=>{if(selected){selected.dataset.name=$("object-name").value.trim()||selected.dataset.name;$("selected-name").textContent=selected.dataset.name;renderTracks();}});
   function getShapeBounds(el){
@@ -458,13 +493,13 @@
     if(handle&&selected&&selectedShapes.length===1){
       e.preventDefault();e.stopPropagation();
       const kind=handle.dataset.handleKind,action=handle.dataset.handleAction,geometry=cloneGeometry(readLiveGeometry(selected));
-      handleDrag={kind,action,origin:p,handleX:Number(handle.getAttribute("cx")),handleY:Number(handle.getAttribute("cy")),geometry,attrs:Object.fromEntries([...selected.attributes].map(attr=>[attr.name,attr.value])),box:selected.getBBox()};
+      handleDrag={kind,action,origin:p,handleX:Number(handle.getAttribute("cx")),handleY:Number(handle.getAttribute("cy")),geometry,attrs:Object.fromEntries([...selected.attributes].map(attr=>[attr.name,attr.value])),box:selected.getBBox()};\n      handleDrag.didMove=false;handleDrag.snapshotTaken=false;
       if(kind==="curve"&&geometry){
         let pivot=null;if(action==="rotate-a")pivot=curvePoint(geometry,geometry.startAngle);else if(action==="rotate-b")pivot=curvePoint(geometry,geometry.endAngle);
         handleDrag.pivot=pivot;handleDrag.initialCursorAngle=pivot?Math.atan2(p.y-pivot.y,p.x-pivot.x):null;
         handleDrag.startRadius=geometry.radius;handleDrag.startCx=geometry.cx;handleDrag.startCy=geometry.cy;handleDrag.startAngle=geometry.startAngle;handleDrag.endAngle=geometry.endAngle;
       }
-      snapshot();canvas.setPointerCapture(e.pointerId);return;
+      canvas.setPointerCapture(e.pointerId);return;
     }
     const now=performance.now();
     if(lastEmptyTap&&now-lastEmptyTap.time<450&&Math.hypot(e.clientX-lastEmptyTap.clientX,e.clientY-lastEmptyTap.clientY)<22){
@@ -498,7 +533,7 @@
     lastPointerClientX=e.clientX;lastPointerClientY=e.clientY;
     const p=point(e);
     if(handleDrag&&selected){
-      const d=handleDrag,dx=p.x-d.origin.x,dy=p.y-d.origin.y,a=d.attrs,g=cloneGeometry(d.geometry);
+      const d=handleDrag,dx=p.x-d.origin.x,dy=p.y-d.origin.y,a=d.attrs,g=cloneGeometry(d.geometry);\n      if(!d.didMove&&Math.hypot(dx,dy)<2)return;\n      if(!d.didMove){d.didMove=true;if(!d.snapshotTaken){snapshot();d.snapshotTaken=true;}}
       const n=k=>Number(a[k]||0);
       if(d.kind==="line"){
         const suffix=d.action==="start"?"1":"2";
@@ -639,7 +674,19 @@
   function finish(){
     if(panDrag){panDrag=null;return;}
     if(marqueeDrag){const count=selectedShapes.length;marqueeDrag=null;marqueeLayer.style.display="none";drawSelectionHandles();$("editor-status").textContent=count?count+" objects selected":"Selection cleared";return;}
-    if(handleDrag){handleDrag=null;drawSelectionHandles();$("editor-status").textContent="Shape edited";return;}
+    if(handleDrag){
+      const completed=handleDrag;handleDrag=null;
+      if(!completed.didMove&&completed.kind==="polygon-corner"&&selected?.tagName.toLowerCase()==="polygon"){
+        activeCornerIndex=Number(completed.action.split("-")[1]);
+        const angleRow=$("polygon-corner-angle-row"),angleField=$("polygon-corner-angle");
+        if(angleRow)angleRow.hidden=false;
+        if(angleField)angleField.value=String(Math.round(polygonCornerAngle(polygonVertices(selected),activeCornerIndex)*10)/10);
+        $("editor-status").textContent="Corner selected";
+      }else if(completed.didMove){
+        drawSelectionHandles();$("editor-status").textContent="Shape edited";
+      }
+      return;
+    }
     if(bodyDrag){bodyDrag=null;drawSelectionHandles();$("editor-status").textContent=selectedShapes.length>1?selectedShapes.length+" objects moved":"Shape moved";return;}
     if(!drawing)return;
     const el=drawing;drawing=null;start=null;
