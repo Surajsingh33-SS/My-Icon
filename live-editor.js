@@ -58,13 +58,6 @@
     selectionUI.append(make("rect",{x,y,width:w,height:h,fill:"none",stroke:"#64748b","stroke-width":1.1,"stroke-dasharray":"5 4","pointer-events":"none"}));
     const pts={nw:[x,y],n:[x+w/2,y],ne:[x+w,y],e:[x+w,y+h/2],se:[x+w,y+h],s:[x+w/2,y+h],sw:[x,y+h],w:[x,y+h/2]};
     for(const name of handleNames)addHandle(...pts[name],name);
-    if(tag==="path"){
-      const len=(()=>{try{return selected.getTotalLength()}catch{return 0}})();
-      if(len>0){
-        const p=selected.getPointAtLength(0),q=selected.getPointAtLength(len);
-        addHandle(p.x,p.y,"path-start","#818CF8");addHandle(q.x,q.y,"path-end","#818CF8");
-      }
-    }
   }
 
   const neonVibgyor=[
@@ -161,14 +154,6 @@
         selected.setAttribute("rx",Math.max(2,Math.abs(p.x-Number(selected.getAttribute("cx")))));
       }else if(d.name==="ellipse-ry"){
         selected.setAttribute("ry",Math.max(2,Math.abs(p.y-Number(selected.getAttribute("cy")))));
-      }else if(d.name==="path-start"||d.name==="path-end"){
-        const total=(()=>{try{return selected.getTotalLength()}catch{return 0}})();
-        if(total>0){
-          const length=d.name==="path-start"?0:total,pt=selected.getPointAtLength(length);
-          const oldD=selected.getAttribute("d"),sx=dx,sy=dy;
-          selected.setAttribute("transform",`translate(${sx} ${sy})`);
-          if(!oldD)selected.removeAttribute("transform");
-        }
       }else{
         let x=d.box.x,y=d.box.y,w=d.box.width,h=d.box.height;
         if(d.name.includes("w")){x+=dx;w-=dx;}if(d.name.includes("e"))w+=dx;if(d.name.includes("n")){y+=dy;h-=dy;}if(d.name.includes("s"))h+=dy;
