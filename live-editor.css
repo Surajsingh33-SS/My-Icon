@@ -166,3 +166,6 @@ button{color:inherit}
   .canvas-view-controls{width:100%;justify-content:flex-start;flex-wrap:wrap}
   .live-shortcuts-grid{grid-template-columns:1fr}
 }
+
+/* The SVG grid scales with canvas zoom; disable the old fixed CSS grid underneath it. */
+.canvas-frame{background-image:none}
