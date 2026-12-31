@@ -147,8 +147,8 @@
     let bounds;try{bounds=selected.getBBox()}catch{return}
     const tag=selected.tagName.toLowerCase(),geometry=readLiveGeometry(selected);
     const addHandle=(cx,cy,action,color="#10131a",visibleRadius=.32,hitRadius=.85,kind="basic")=>{
-      const visualRadius=Math.max(visibleRadius,.4);
-      const targetRadius=visualRadius;
+      const visualRadius=visibleRadius;
+      const targetRadius=visibleRadius;
       const hoverRadius=kind==="line"?1.05:1.2;const hover=make("circle",{cx,cy,r:hoverRadius*HANDLE_SCALE,fill:"#64748B","pointer-events":"none",opacity:0});
       const visible=make("circle",{cx,cy,r:visualRadius*HANDLE_SCALE,fill:color,stroke:"#FFFFFF","stroke-width":.12*HANDLE_SCALE,"pointer-events":"none"});
       const hit=make("circle",{cx,cy,r:targetRadius*HANDLE_SCALE,fill:"transparent",stroke:"transparent","stroke-width":0,"pointer-events":"all","data-handle-action":action,"data-handle-kind":kind});
