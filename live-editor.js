@@ -3,7 +3,7 @@
   const NS="http://www.w3.org/2000/svg", $=id=>document.getElementById(id);
   const canvas=$("icon-canvas"), layer=$("shape-layer");
   const controls={fill:$("fill-color"),stroke:$("stroke-color"),strokeWidth:$("stroke-width"),animation:$("animation"),duration:$("duration"),delay:$("delay"),intensity:$("intensity"),easing:$("easing"),repeat:$("repeat"),direction:$("direction")};
-  const inspector={sides:$("polygon-sides"),width:$("shape-width"),height:$("shape-height")};
+  const inspector={sides:$("polygon-sides"),width:$("shape-width"),height:$("shape-height"),radius:$("shape-radius"),rx:$("shape-rx"),ry:$("shape-ry"),lineLength:$("line-length"),lineAngle:$("line-angle")};
   const shapes=[]; let selectedShapes=[];
   let tool="none",selected=null,drawing=null,start=null,sequence=0,paintIndex=0,previewing=true,undoStack=[],redoStack=[],copiedShapes=[];
   let marqueeDrag=null,panDrag=null,spaceDown=false,zoomLevel=1,viewX=0,viewY=0,lastEmptyTap=null;
@@ -314,10 +314,32 @@
       const tag=selected.tagName.toLowerCase(),box=(()=>{try{return selected.getBBox();}catch{return {width:100,height:100};}})();
       const name=selected.dataset.name||tag;
       $("selected-name").textContent=selectedShapes.length>1?selectedShapes.length+" objects selected · "+name:name;
-      inspector.sides.disabled=tag!=="polygon";inspector.sides.value=selected.dataset.sides||5;
-      inspector.width.value=Math.max(2,Math.round(box.width||100));inspector.height.value=Math.max(2,Math.round(box.height||100));
+      const single=selectedShapes.length===1;
+      const showRect=single&&tag==="rect",showPolygon=single&&tag==="polygon";
+      const showCircle=single&&tag==="circle",showEllipse=single&&tag==="ellipse";
+      const showLine=single&&tag==="line";
+      $("inspector-sides-row").hidden=!showPolygon;
+      $("inspector-width-row").hidden=!(showRect||showPolygon);
+      $("inspector-height-row").hidden=!(showRect||showPolygon);
+      $("inspector-radius-row").hidden=!showCircle;
+      $("inspector-rx-row").hidden=!showEllipse;
+      $("inspector-ry-row").hidden=!showEllipse;
+      $("inspector-line-length-row").hidden=!showLine;
+      $("inspector-line-angle-row").hidden=!showLine;
+      inspector.sides.disabled=!showPolygon;
+      inspector.sides.value=selected.dataset.sides||polygonVertices(selected).length||5;
+      inspector.width.value=Math.max(2,Math.round(box.width||100));
+      inspector.height.value=Math.max(2,Math.round(box.height||100));
+      if(showCircle)inspector.radius.value=Number(selected.getAttribute("r"))||50;
+      if(showEllipse){inspector.rx.value=Number(selected.getAttribute("rx"))||60;inspector.ry.value=Number(selected.getAttribute("ry"))||36;}
+      if(showLine){
+        const x1=Number(selected.getAttribute("x1")),y1=Number(selected.getAttribute("y1"));
+        const x2=Number(selected.getAttribute("x2")),y2=Number(selected.getAttribute("y2"));
+        inspector.lineLength.value=fmt(Math.hypot(x2-x1,y2-y1));
+        inspector.lineAngle.value=fmt(Math.atan2(y2-y1,x2-x1)*180/Math.PI);
+      }
       const angleField=$("polygon-corner-angle"),angleRow=$("polygon-corner-angle-row");
-      const showAngle=tag==="polygon"&&selectedShapes.length===1&&activeCornerIndex!==null&&polygonVertices(selected).length>activeCornerIndex;
+      const showAngle=showPolygon&&activeCornerIndex!==null&&polygonVertices(selected).length>activeCornerIndex;
       if(angleRow)angleRow.hidden=!showAngle;
       if(angleField)angleField.hidden=!showAngle;
       if(showAngle&&angleField)angleField.value=String(Math.round(polygonCornerAngle(polygonVertices(selected),activeCornerIndex)*10)/10);
@@ -331,7 +353,7 @@
   }
   function selectShape(el){selectShapes(el?[el]:[],el);}
   function toggleShapeSelection(el){const next=selectedShapes.includes(el)?selectedShapes.filter(item=>item!==el):[...selectedShapes,el];selectShapes(next,el);return next.includes(el);}
-  function applyAnimation(el){["pulse","float","rotate","bounce","shake","fade","swing","draw"].forEach(a=>el.classList.remove("anim-"+a));const a=el.dataset.animation||"none";el.style.animation="none";if(a==="none")return;el.classList.add("anim-"+a);el.style.animationName="live-"+a;el.style.animationDuration=(el.dataset.duration||2)+"s";el.style.animationDelay=(el.dataset.delay||0)+"s";el.style.animationTimingFunction=el.dataset.easing||"ease-in-out";el.style.animationIterationCount=el.dataset.repeat||"infinite";el.style.animationDirection=el.dataset.direction||"normal";el.style.animationPlayState=previewing?"running":"paused";el.style.setProperty("--anim-distance",(el.dataset.intensity||12)+"px");el.style.setProperty("--anim-angle",(el.dataset.intensity||12)+"deg");if(a==="draw"){try{el.style.setProperty("--draw-length",String(el.getTotalLength()));}catch{el.style.setProperty("--draw-length","1000");}}}
+  function applyAnimation(el){["pulse","float","rotate","bounce","shake","fade","swing","draw"].forEach(a=>el.classList.remove("anim-"+a));const a=el.dataset.animation||"none";el.style.animation="none";if(a==="none")return;el.classList.add("anim-"+a);el.style.animationName="live-"+a;el.style.animationDuration=(el.dataset.duration||2)+"s";el.style.animationDelay=(el.dataset.delay||0)+"s";el.style.animationTimingFunction=el.dataset.easing||"ease-in-out";el.style.animationIterationCount=el.dataset.repeat||"infinite";el.style.animationDirection=el.dataset.direction||"normal";el.style.animationPlayState=previewing?"running":"paused";el.style.setProperty("--anim-distance",(el.dataset.intensity||12)+"px");el.style.setProperty("--anim-distance-negative","-"+(el.dataset.intensity||12)+"px");el.style.setProperty("--anim-angle",(el.dataset.intensity||12)+"deg");el.style.setProperty("--anim-angle-negative","-"+(el.dataset.intensity||12)+"deg");if(a==="draw"){try{el.style.setProperty("--draw-length",String(el.getTotalLength()));}catch{el.style.setProperty("--draw-length","1000");}}}
   function applyProperties(changedControl){
     if(!selected)return;snapshot();
     const targets=selectedShapes.length?selectedShapes:[selected];
@@ -371,14 +393,37 @@
     snapshot();layer.append(el);register(el,type[0].toUpperCase()+type.slice(1)+" "+(++sequence));selectShape(el);updateCount();$("editor-status").textContent="Shape placed";
   }
   function updateGeometry(){
-    if(!selected)return;
-    const tag=selected.tagName.toLowerCase(),w=Math.max(2,Math.min(480,Number(inspector.width.value)||2)),h=Math.max(2,Math.min(480,Number(inspector.height.value)||2));
+    if(!selected||selectedShapes.length!==1)return;
+    const tag=selected.tagName.toLowerCase();
+    if(!["polygon","rect","circle","ellipse","line"].includes(tag))return;
     snapshot();
-    if(tag==="polygon"){const b=selected.getBBox();const cx=b.x+b.width/2,cy=b.y+b.height/2;selected.dataset.sides=String(Math.max(3,Math.min(24,Math.round(Number(inspector.sides.value)||4))));selected.setAttribute("points",polygonPoints(cx,cy,w/2,h/2,selected.dataset.sides));}
-    else if(tag==="rect"){const b=selected.getBBox();selected.setAttribute("x",b.x);selected.setAttribute("y",b.y);selected.setAttribute("width",w);selected.setAttribute("height",h);}
-    else if(tag==="circle"){const b=selected.getBBox();selected.setAttribute("cx",b.x+b.width/2);selected.setAttribute("cy",b.y+b.height/2);selected.setAttribute("r",Math.min(w,h)/2);}
-    else if(tag==="ellipse"){const b=selected.getBBox();selected.setAttribute("cx",b.x+b.width/2);selected.setAttribute("cy",b.y+b.height/2);selected.setAttribute("rx",w/2);selected.setAttribute("ry",h/2);}
-    else return;
+    if(tag==="polygon"||tag==="rect"){
+      const w=Math.max(2,Math.min(480,Number(inspector.width.value)||2));
+      const h=Math.max(2,Math.min(480,Number(inspector.height.value)||2));
+      if(tag==="polygon"){
+        const b=selected.getBBox(),cx=b.x+b.width/2,cy=b.y+b.height/2;
+        selected.dataset.sides=String(Math.max(3,Math.min(24,Math.round(Number(inspector.sides.value)||4))));
+        selected.setAttribute("points",polygonPoints(cx,cy,w/2,h/2,selected.dataset.sides));
+      }else{
+        const b=selected.getBBox();
+        selected.setAttribute("x",b.x);selected.setAttribute("y",b.y);
+        selected.setAttribute("width",w);selected.setAttribute("height",h);
+      }
+    }else if(tag==="circle"){
+      selected.setAttribute("r",Math.max(1,Math.min(240,Number(inspector.radius.value)||1)));
+    }else if(tag==="ellipse"){
+      selected.setAttribute("rx",Math.max(1,Math.min(240,Number(inspector.rx.value)||1)));
+      selected.setAttribute("ry",Math.max(1,Math.min(240,Number(inspector.ry.value)||1)));
+    }else if(tag==="line"){
+      const x1=Number(selected.getAttribute("x1")),y1=Number(selected.getAttribute("y1"));
+      const x2=Number(selected.getAttribute("x2")),y2=Number(selected.getAttribute("y2"));
+      const cx=(x1+x2)/2,cy=(y1+y2)/2;
+      const length=Math.max(1,Math.min(480,Number(inspector.lineLength.value)||1));
+      const angle=(Number(inspector.lineAngle.value)||0)*Math.PI/180;
+      const dx=Math.cos(angle)*length/2,dy=Math.sin(angle)*length/2;
+      selected.setAttribute("x1",fmt(cx-dx));selected.setAttribute("y1",fmt(cy-dy));
+      selected.setAttribute("x2",fmt(cx+dx));selected.setAttribute("y2",fmt(cy+dy));
+    }
     selectShape(selected);$("editor-status").textContent="Shape geometry updated";
   }
   function restore(markup){layer.innerHTML=markup;shapes.length=0;[...layer.children].forEach(el=>{if(el.hasAttribute("data-shape"))shapes.push(el);});selectedShapes=[];selected=null;selectShape(null);updateCount();renderTracks();drawSelectionHandles();updateHistoryButtons();}
@@ -398,7 +443,7 @@
   canvas.addEventListener("dragover",e=>{if(e.dataTransfer.types.includes("text/plain")){e.preventDefault();e.dataTransfer.dropEffect="copy";canvasFrame.classList.add("drag-over");}});
   canvas.addEventListener("dragleave",e=>{if(!canvas.contains(e.relatedTarget))canvasFrame.classList.remove("drag-over");});
   canvas.addEventListener("drop",e=>{e.preventDefault();canvasFrame.classList.remove("drag-over");const type=e.dataTransfer.getData("text/plain");if(["rect","circle","ellipse","polygon","line","curve","bezier","ellipse-arc","path"].includes(type)){createDroppedShape(type,point(e));setTool("none");}});
-  [inspector.sides,inspector.width,inspector.height].forEach(input=>input.addEventListener("change",updateGeometry));
+  [inspector.sides,inspector.width,inspector.height,inspector.radius,inspector.rx,inspector.ry,inspector.lineLength,inspector.lineAngle].forEach(input=>input.addEventListener("change",updateGeometry));
   $("polygon-corner-angle")?.addEventListener("change",()=>{
     if(!selected||selected.tagName.toLowerCase()!=="polygon"||activeCornerIndex===null)return;
     const value=Number($("polygon-corner-angle").value);
@@ -774,6 +819,6 @@
   document.addEventListener("keyup",e=>{if(e.code==="Space")spaceDown=false;});
   window.addEventListener("blur",()=>{spaceDown=false;panDrag=null;});
   $("svg-import").addEventListener("change",async e=>{const file=e.target.files&&e.target.files[0];if(!file)return;try{const source=await file.text();if(source.length>2_000_000)throw new Error("SVG is larger than the 2 MB import limit.");const doc=new DOMParser().parseFromString(source,"image/svg+xml");if(doc.querySelector("parsererror"))throw new Error("The file is not valid SVG.");const root=doc.documentElement;if(root.localName!=="svg")throw new Error("The file does not contain an SVG root.");const clean=node=>{if(node.nodeType!==1)return null;const tag=node.localName.toLowerCase();if(!allowed.has(tag))return null;const out=make(tag);for(const attr of [...node.attributes]){const n=attr.name.toLowerCase(),v=attr.value;if(n.startsWith("on")||n==="style"&&/url\s*\(/i.test(v)||/javascript:|https?:\/\//i.test(v)&&/(href|url|src)/i.test(n))continue;if(["id","class","d","x","y","x1","x2","y1","y2","cx","cy","r","rx","ry","width","height","points","fill","fill-rule","stroke","stroke-width","stroke-linecap","stroke-linejoin","stroke-dasharray","stroke-dashoffset","opacity","transform","viewBox","preserveAspectRatio","xmlns"].includes(n)||n.startsWith("data-"))out.setAttribute(attr.name,v);}for(const child of [...node.children]){const copied=clean(child);if(copied)out.append(copied);}return out;};const imported=[...root.children].map(clean).filter(Boolean);if(!imported.length)throw new Error("No supported SVG vector elements were found.");snapshot();imported.forEach((el,i)=>{register(el,"Imported "+(i+1));layer.append(el);});updateCount();selectShape(imported[0]);$("editor-status").textContent="SVG imported";}catch(err){$("editor-status").textContent=err.message||"SVG import failed";}finally{e.target.value="";}});
-  $("export-button").addEventListener("click",()=>{const out=make("svg",{xmlns:NS,viewBox:canvas.getAttribute("viewBox")||"0 0 480 480",width:480,height:480});const style=make("style");style.textContent="@keyframes live-pulse{50%{transform:scale(1.12)}}@keyframes live-float{50%{transform:translateY(-12px)}}@keyframes live-rotate{to{transform:rotate(360deg)}}@keyframes live-bounce{0%,100%{transform:translateY(0)}45%{transform:translateY(calc(var(--anim-distance,12px)*-1))}}@keyframes live-shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(calc(var(--anim-distance,12px)*-1))}40%,80%{transform:translateX(var(--anim-distance,12px))}}@keyframes live-fade{0%,100%{opacity:1}50%{opacity:.12}}@keyframes live-swing{0%,100%{transform:rotate(0)}25%{transform:rotate(calc(var(--anim-angle,12deg)*-1))}75%{transform:rotate(var(--anim-angle,12deg))}}@keyframes live-draw{to{stroke-dashoffset:0}}.anim-pulse,.anim-float,.anim-rotate,.anim-bounce,.anim-shake,.anim-swing{transform-box:fill-box;transform-origin:center}.anim-pulse{animation-name:live-pulse}.anim-float{animation-name:live-float}.anim-rotate{animation-name:live-rotate}.anim-bounce{animation-name:live-bounce}.anim-shake{animation-name:live-shake}.anim-fade{animation-name:live-fade}.anim-swing{animation-name:live-swing}.anim-draw{animation-name:live-draw}";out.append(style);shapes.forEach(s=>{const clone=s.cloneNode(true);clone.classList.remove("selected");clone.removeAttribute("data-live-geometry");if(clone.dataset.animation&&clone.dataset.animation!=="none"){const d=clone.dataset;clone.style.animationName="live-"+d.animation;clone.style.animationDuration=(d.duration||2)+"s";clone.style.animationDelay=(d.delay||0)+"s";clone.style.animationTimingFunction=d.easing||"ease-in-out";clone.style.animationIterationCount=d.repeat||"infinite";clone.style.animationDirection=d.direction||"normal";clone.style.setProperty("--anim-distance",(d.intensity||12)+"px");clone.style.setProperty("--anim-angle",(d.intensity||12)+"deg");if(d.animation==="draw"){try{clone.style.setProperty("--draw-length",String(clone.getTotalLength()));clone.style.strokeDasharray="var(--draw-length)";clone.style.strokeDashoffset="var(--draw-length)";}catch{}}}out.append(clone);});const blob=new Blob([new XMLSerializer().serializeToString(out)],{type:"image/svg+xml"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="live-icon.svg";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$("editor-status").textContent="Animated SVG exported";});
+  $("export-button").addEventListener("click",()=>{const out=make("svg",{xmlns:NS,viewBox:canvas.getAttribute("viewBox")||"0 0 480 480",width:480,height:480});const style=make("style");style.textContent="@keyframes live-pulse{50%{transform:scale(1.12)}}@keyframes live-float{50%{transform:translateY(-12px)}}@keyframes live-rotate{to{transform:rotate(360deg)}}@keyframes live-bounce{0%,100%{transform:translateY(0)}45%{transform:translateY(var(--anim-distance-negative,-12px))}}@keyframes live-shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(var(--anim-distance-negative,-12px))}40%,80%{transform:translateX(var(--anim-distance,12px))}}@keyframes live-fade{0%,100%{opacity:1}50%{opacity:.12}}@keyframes live-swing{0%,100%{transform:rotate(0)}25%{transform:rotate(var(--anim-angle-negative,-12deg))}75%{transform:rotate(var(--anim-angle,12deg))}}@keyframes live-draw{to{stroke-dashoffset:0}}.anim-pulse,.anim-float,.anim-rotate,.anim-bounce,.anim-shake,.anim-swing{transform-box:fill-box;transform-origin:center}.anim-pulse{animation-name:live-pulse}.anim-float{animation-name:live-float}.anim-rotate{animation-name:live-rotate}.anim-bounce{animation-name:live-bounce}.anim-shake{animation-name:live-shake}.anim-fade{animation-name:live-fade}.anim-swing{animation-name:live-swing}.anim-draw{animation-name:live-draw}";out.append(style);shapes.forEach(s=>{const clone=s.cloneNode(true);clone.classList.remove("selected");clone.removeAttribute("data-live-geometry");if(clone.dataset.animation&&clone.dataset.animation!=="none"){const d=clone.dataset;clone.style.animationName="live-"+d.animation;clone.style.animationDuration=(d.duration||2)+"s";clone.style.animationDelay=(d.delay||0)+"s";clone.style.animationTimingFunction=d.easing||"ease-in-out";clone.style.animationIterationCount=d.repeat||"infinite";clone.style.animationDirection=d.direction||"normal";clone.style.setProperty("--anim-distance",(d.intensity||12)+"px");clone.style.setProperty("--anim-angle",(d.intensity||12)+"deg");if(d.animation==="draw"){try{clone.style.setProperty("--draw-length",String(clone.getTotalLength()));clone.style.strokeDasharray="var(--draw-length)";clone.style.strokeDashoffset="var(--draw-length)";}catch{}}}out.append(clone);});const blob=new Blob([new XMLSerializer().serializeToString(out)],{type:"image/svg+xml"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="live-icon.svg";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$("editor-status").textContent="Animated SVG exported";});
   updateCount();renderTracks();syncOutputs();setTool("none");updateViewBox();updateHistoryButtons();
 })();
