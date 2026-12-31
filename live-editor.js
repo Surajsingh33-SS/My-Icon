@@ -148,10 +148,10 @@
     const tag=selected.tagName.toLowerCase(),geometry=readLiveGeometry(selected);
     const addHandle=(cx,cy,action,color="#10131a",visibleRadius=.32,hitRadius=.85,kind="basic")=>{
       const visualRadius=Math.max(visibleRadius,.4);
-      const targetRadius=Math.max(hitRadius,.95);
+      const targetRadius=visualRadius;
       const hoverRadius=kind==="line"?1.05:1.2;const hover=make("circle",{cx,cy,r:hoverRadius*HANDLE_SCALE,fill:"#64748B","pointer-events":"none",opacity:0});
       const visible=make("circle",{cx,cy,r:visualRadius*HANDLE_SCALE,fill:color,stroke:"#FFFFFF","stroke-width":.12*HANDLE_SCALE,"pointer-events":"none"});
-      const hit=make("circle",{cx,cy,r:targetRadius*HANDLE_SCALE,fill:"transparent",stroke:"transparent","stroke-width":.5*HANDLE_SCALE,"pointer-events":"all","data-handle-action":action,"data-handle-kind":kind});
+      const hit=make("circle",{cx,cy,r:targetRadius*HANDLE_SCALE,fill:"transparent",stroke:"transparent","stroke-width":0,"pointer-events":"all","data-handle-action":action,"data-handle-kind":kind});
       const cursors={"start":"grab","end":"grab","rotate-a":"grab","rotate-b":"grab","radius":"ns-resize","rx":"ew-resize","ry":"ns-resize","p0":"move","p3":"move","c1":"move","c2":"move","nw":"nwse-resize","n":"ns-resize","ne":"nesw-resize","e":"ew-resize","se":"nwse-resize","s":"ns-resize","sw":"nesw-resize","w":"ew-resize","corner-radius":"ew-resize"};
       hit.style.cursor=cursors[action]||"move";
       if(kind==="line"||kind==="curve"){
