@@ -332,10 +332,20 @@
   function selectShape(el){selectShapes(el?[el]:[],el);}
   function toggleShapeSelection(el){const next=selectedShapes.includes(el)?selectedShapes.filter(item=>item!==el):[...selectedShapes,el];selectShapes(next,el);return next.includes(el);}
   function applyAnimation(el){["pulse","float","rotate","bounce","shake","fade","swing","draw"].forEach(a=>el.classList.remove("anim-"+a));const a=el.dataset.animation||"none";el.style.animation="none";if(a==="none")return;el.classList.add("anim-"+a);el.style.animationName="live-"+a;el.style.animationDuration=(el.dataset.duration||2)+"s";el.style.animationDelay=(el.dataset.delay||0)+"s";el.style.animationTimingFunction=el.dataset.easing||"ease-in-out";el.style.animationIterationCount=el.dataset.repeat||"infinite";el.style.animationDirection=el.dataset.direction||"normal";el.style.animationPlayState=previewing?"running":"paused";el.style.setProperty("--anim-distance",(el.dataset.intensity||12)+"px");el.style.setProperty("--anim-angle",(el.dataset.intensity||12)+"deg");if(a==="draw"){try{el.style.setProperty("--draw-length",String(el.getTotalLength()));}catch{el.style.setProperty("--draw-length","1000");}}}
-  function applyProperties(){
+  function applyProperties(changedControl){
     if(!selected)return;snapshot();
     const targets=selectedShapes.length?selectedShapes:[selected];
-    targets.forEach(el=>{const tag=el.tagName.toLowerCase();el.setAttribute("fill",tag==="line"?"none":controls.fill.value);el.setAttribute("stroke",controls.stroke.value);el.setAttribute("stroke-width",controls.strokeWidth.value);["animation","duration","delay","intensity","easing","repeat","direction"].forEach(k=>el.dataset[k]=controls[k].value);applyAnimation(el);});
+    const animationControls=["animation","duration","delay","intensity","easing","repeat","direction"];
+    targets.forEach(el=>{
+      const tag=el.tagName.toLowerCase();
+      if(changedControl===controls.fill)el.setAttribute("fill",tag==="line"?"none":controls.fill.value);
+      if(changedControl===controls.stroke)el.setAttribute("stroke",controls.stroke.value);
+      if(changedControl===controls.strokeWidth)el.setAttribute("stroke-width",controls.strokeWidth.value);
+      if(animationControls.some(k=>controls[k]===changedControl)){
+        animationControls.forEach(k=>el.dataset[k]=controls[k].value);
+        applyAnimation(el);
+      }
+    });
     selected.dataset.name=$("object-name").value.trim()||selected.dataset.name;
     $("selected-name").textContent=selectedShapes.length>1?selectedShapes.length+" objects selected · "+selected.dataset.name:selected.dataset.name;
     renderTracks();$("editor-status").textContent="Unsaved changes";
@@ -400,7 +410,7 @@
     }
   });
 
-  Object.values(controls).forEach(input=>input.addEventListener("input",()=>{syncOutputs();applyProperties();}));
+  Object.values(controls).forEach(input=>input.addEventListener("input",()=>{syncOutputs();applyProperties(input);}));
   $("object-name").addEventListener("change",()=>{if(selected){selected.dataset.name=$("object-name").value.trim()||selected.dataset.name;$("selected-name").textContent=selected.dataset.name;renderTracks();}});
   function getShapeBounds(el){
     try{
