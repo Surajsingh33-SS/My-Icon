@@ -111,11 +111,18 @@
       }
       selectionUI.append(hover,visible,hit);
     };
-    const addGuide=(x1,y1,x2,y2)=>selectionUI.append(make("line",{x1,y1,x2,y2,stroke:"#64748B","stroke-width":.08*HANDLE_SCALE,"stroke-dasharray":".35 .25","pointer-events":"none"}));
+    const addGuide=(x1,y1,x2,y2,color="#64748B")=>selectionUI.append(make("line",{x1,y1,x2,y2,stroke:color,"stroke-width":.08*HANDLE_SCALE,"stroke-dasharray":".35 .25","pointer-events":"none"}));
     // The same endpoint handles used by the Static Editor.
     if(tag==="line"){
-      addHandle(Number(selected.getAttribute("x1")),Number(selected.getAttribute("y1")),"start","#10131a",.32,.95,"line");
-      addHandle(Number(selected.getAttribute("x2")),Number(selected.getAttribute("y2")),"end","#10131a",.32,.95,"line");
+      const x1=Number(selected.getAttribute("x1")),y1=Number(selected.getAttribute("y1")),x2=Number(selected.getAttribute("x2")),y2=Number(selected.getAttribute("y2"));
+      addHandle(x1,y1,"start","#10131a",.32,.95,"line");
+      addHandle(x2,y2,"end","#10131a",.32,.95,"line");
+      if(handleDrag?.kind==="line"){
+        const mx=(x1+x2)/2,my=(y1+y2)/2,angle=Math.atan2(y2-y1,x2-x1),length=480*1.5;
+        addGuide(0,my,480,my,"#FBBF24");addGuide(mx,0,mx,480,"#FBBF24");
+        addGuide(mx-Math.cos(angle)*length/2,my-Math.sin(angle)*length/2,mx+Math.cos(angle)*length/2,my+Math.sin(angle)*length/2,"#FBBF24");
+        addGuide(mx-Math.cos(angle+Math.PI/2)*length/2,my-Math.sin(angle+Math.PI/2)*length/2,mx+Math.cos(angle+Math.PI/2)*length/2,my+Math.sin(angle+Math.PI/2)*length/2,"#FBBF24");
+      }
       return;
     }
     if(tag==="circle"){
@@ -143,7 +150,7 @@
         selectionUI.insertBefore(make("circle",{cx:geometry.cx,cy:geometry.cy,r:geometry.radius,fill:"none",stroke:"#94A3B8","stroke-width":.12*HANDLE_SCALE,"stroke-dasharray":".3 .25","pointer-events":"none"}),selectionUI.firstChild);
         addGuide(geometry.cx-geometry.radius,geometry.cy,geometry.cx+geometry.radius,geometry.cy);
         addGuide(geometry.cx,geometry.cy-geometry.radius,geometry.cx,geometry.cy+geometry.radius);
-        addGuide(geometry.cx,geometry.cy,start.x,start.y);addGuide(geometry.cx,geometry.cy,end.x,end.y);
+        addGuide(geometry.cx,geometry.cy,start.x,start.y,"#FBBF24");addGuide(geometry.cx,geometry.cy,end.x,end.y,"#FBBF24");
       }
       return;
     }
@@ -155,7 +162,13 @@
       addHandle(end.x,end.y,"end","#60A5FA",.32,.85,"ellipse-arc");
       addHandle(rx.x,rx.y,"rx","#10B981",.32,.85,"ellipse-arc");
       addHandle(ry.x,ry.y,"ry","#10B981",.32,.85,"ellipse-arc");
-      if(handleDrag?.kind==="ellipse-arc"){addGuide(geometry.cx,geometry.cy,start.x,start.y);addGuide(geometry.cx,geometry.cy,end.x,end.y);}
+      if(handleDrag?.kind==="ellipse-arc"){
+        addGuide(0,geometry.cy,480,geometry.cy,"#FBBF24");
+        addGuide(geometry.cx,0,geometry.cx,480,"#FBBF24");
+        addGuide(geometry.cx,geometry.cy,start.x,start.y,"#FBBF24");
+        addGuide(geometry.cx,geometry.cy,end.x,end.y,"#FBBF24");
+        addGuide(start.x,start.y,end.x,end.y,"#FBBF24");
+      }
       return;
     }
     // Imported/created Bezier paths: anchors stay attached to their control
@@ -172,6 +185,16 @@
     if(geometry?.kind==="points"){
       geometry.points.forEach((pt,index)=>addHandle(pt.x,pt.y,"point-"+index,"#818CF8",.26,.75,"path"));
       return;
+    }
+    // Basic shapes show their centre alignment guides while a control is dragged.
+    if(handleDrag?.kind==="basic"){
+      let cx,cy;
+      if(tag==="circle"||tag==="ellipse"){cx=Number(selected.getAttribute("cx"));cy=Number(selected.getAttribute("cy"));}
+      else if(tag==="rect"){cx=Number(selected.getAttribute("x"))+Number(selected.getAttribute("width"))/2;cy=Number(selected.getAttribute("y"))+Number(selected.getAttribute("height"))/2;}
+      if(Number.isFinite(cx)&&Number.isFinite(cy)){
+        addGuide(0,cy,480,cy,"#FBBF24");
+        addGuide(cx,0,cx,480,"#FBBF24");
+      }
     }
     // Rectangle keeps its eight resize handles and rounded-corner handle.
     if(tag==="rect"){
