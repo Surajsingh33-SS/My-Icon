@@ -200,3 +200,5 @@ button{color:inherit}
 .recipe-step-remove{width:23px;height:23px;border:0;border-radius:5px;background:transparent;color:var(--text-muted);font-size:16px;cursor:pointer}
 .recipe-step-remove:hover{background:var(--danger-bg);color:var(--danger)}
 .motion-playback-card{display:grid;gap:8px;margin:12px 14px;padding:12px;border:1px solid var(--border-subtle);border-radius:var(--radius-md);background:var(--bg-surface)}
+
+.shape-count{color:var(--text-muted);font-size:10px;white-space:nowrap;font-variant-numeric:tabular-nums}
