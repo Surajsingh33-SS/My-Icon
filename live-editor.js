@@ -325,7 +325,7 @@
           selected.setAttribute("r",Math.max(.2*UNIT_SCALE,Math.hypot(p.x-n("cx"),p.y-n("cy"))));
         }else if(selected.tagName.toLowerCase()==="ellipse"){
           if(d.action==="rx")selected.setAttribute("rx",Math.max(.2*UNIT_SCALE,Math.abs(p.x-n("cx"))));
-          if(d.action==="ry")selected.setAttribute("ry",Math.max(.2*HANDLE_SCALE,Math.abs(p.y-n("cy"))));
+          if(d.action==="ry")selected.setAttribute("ry",Math.max(.2*UNIT_SCALE,Math.abs(p.y-n("cy"))));
         }else if(selected.tagName.toLowerCase()==="rect"){
           const x=n("x"),y=n("y"),w=n("width"),h=n("height"),rectDx=p.x-d.handleX,rectDy=p.y-d.handleY;
           if(d.action==="corner-radius"){
@@ -335,8 +335,8 @@
             let nx=x,ny=y,nw=w,nh=h;
             if(d.action.includes("e"))nw=Math.max(.5*UNIT_SCALE,w+rectDx);
             if(d.action.includes("s"))nh=Math.max(.5*UNIT_SCALE,h+rectDy);
-            if(d.action.includes("w")){nw=Math.max(.5*HANDLE_SCALE,w-dx);nx=x+(w-nw);}
-            if(d.action.includes("n")){nh=Math.max(.5*HANDLE_SCALE,h-dy);ny=y+(h-nh);}
+            if(d.action.includes("w")){nw=Math.max(.5*UNIT_SCALE,w-rectDx);nx=x+(w-nw);}
+            if(d.action.includes("n")){nh=Math.max(.5*UNIT_SCALE,h-rectDy);ny=y+(h-nh);}
             selected.setAttribute("x",nx);selected.setAttribute("y",ny);
             selected.setAttribute("width",nw);selected.setAttribute("height",nh);
             const maxRadius=Math.min(nw,nh)/2;
@@ -362,7 +362,7 @@
           }
         }else if(d.action==="radius"){
           const radius=d.startRadius+(d.origin.y-p.y);
-          g.radius=Math.round(Math.max(.3*UNIT_SCALE,Math.min(480,radius))/(.2*HANDLE_SCALE))*(.2*HANDLE_SCALE);
+          g.radius=Math.round(Math.max(.3*UNIT_SCALE,Math.min(480,radius))/(.2*UNIT_SCALE))*(.2*UNIT_SCALE);
         }
         updateGeometryPath(selected,g);
       }else if(d.kind==="ellipse-arc"&&g){
@@ -370,11 +370,11 @@
         const localX=dxp*Math.cos(rotation)+dyp*Math.sin(rotation);
         const localY=-dxp*Math.sin(rotation)+dyp*Math.cos(rotation);
         if(d.action==="start"||d.action==="end"){
-          const angle=Math.atan2(localY/Math.max(.2,g.ry),localX/Math.max(.2,g.rx));
+          const angle=Math.atan2(localY/Math.max(.2*UNIT_SCALE,g.ry),localX/Math.max(.2*UNIT_SCALE,g.rx));
           if(d.action==="start")g.startAngle=Math.round(angle/(Math.PI/180))*(Math.PI/180);
           else g.endAngle=Math.round(angle/(Math.PI/180))*(Math.PI/180);
-        }else if(d.action==="rx")g.rx=Math.max(.2*HANDLE_SCALE,Math.abs(localX));
-        else if(d.action==="ry")g.ry=Math.max(.2*HANDLE_SCALE,Math.abs(localY));
+        }else if(d.action==="rx")g.rx=Math.max(.2*UNIT_SCALE,Math.abs(localX));
+        else if(d.action==="ry")g.ry=Math.max(.2*UNIT_SCALE,Math.abs(localY));
         updateGeometryPath(selected,g);
       }else if(d.kind==="path"&&g){
         if(g.kind==="bezier"){
