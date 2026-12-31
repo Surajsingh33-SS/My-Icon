@@ -5,7 +5,7 @@
   const controls={fill:$("fill-color"),stroke:$("stroke-color"),strokeWidth:$("stroke-width"),animation:$("animation"),duration:$("duration"),delay:$("delay"),intensity:$("intensity"),easing:$("easing"),repeat:$("repeat"),direction:$("direction")};
   const inspector={sides:$("polygon-sides"),width:$("shape-width"),height:$("shape-height")};
   const shapes=[]; let selectedShapes=[];
-  let tool="select",selected=null,drawing=null,start=null,sequence=0,paintIndex=0,previewing=true,undoStack=[],redoStack=[],copiedShapes=[];
+  let tool="none",selected=null,drawing=null,start=null,sequence=0,paintIndex=0,previewing=true,undoStack=[],redoStack=[],copiedShapes=[];
   let marqueeDrag=null,panDrag=null,spaceDown=false,zoomLevel=1,viewX=0,viewY=0,lastEmptyTap=null;
   const allowed=new Set(["g","path","rect","circle","ellipse","line","polyline","polygon"]);
   const make=(tag,attrs={})=>{const el=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,String(v)));return el;};
@@ -265,7 +265,7 @@
   function updateHistoryButtons(){const undo=$("undo-button"),redo=$("redo-button");if(undo)undo.disabled=!undoStack.length;if(redo)redo.disabled=!redoStack.length;}
   function undoAction(){if(!undoStack.length)return;redoStack.push(layer.innerHTML);restore(undoStack.pop());updateHistoryButtons();$("editor-status").textContent="Undo";}
   function redoAction(){if(!redoStack.length)return;undoStack.push(layer.innerHTML);restore(redoStack.pop());updateHistoryButtons();$("editor-status").textContent="Redo";}
-  function setTool(next){tool=next;document.querySelectorAll(".tool").forEach(b=>{const active=b.dataset.tool===tool;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});canvas.style.cursor=tool==="select"?"default":"crosshair";}
+  function setTool(next){tool=next;document.querySelectorAll(".tool").forEach(b=>{const active=b.dataset.tool===tool;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});canvas.style.cursor=tool==="none"?"default":"crosshair";}
   function setValue(input,value){if(!input)return;if(input.type==="color"){if(/^#[0-9a-f]{6}$/i.test(value||""))input.value=value;}else input.value=value;}
   function syncOutputs(){$("stroke-width-value").textContent=controls.strokeWidth.value;$("duration-value").textContent=Number(controls.duration.value).toFixed(2).replace(/0+$/,"").replace(/\.$/,"")+"s";$("delay-value").textContent=Number(controls.delay.value)+"s";$("intensity-value").textContent=controls.intensity.value;}
   function selectShapes(elements,primary=elements[0]||null){
@@ -315,7 +315,6 @@
     else if(type==="bezier"){el=make("path",common);updateGeometryPath(el,{kind:"bezier",p0:{x:cx-60,y:cy+25},c1:{x:cx-30,y:cy-55},c2:{x:cx+30,y:cy-55},p3:{x:cx+60,y:cy+25}});}
     else if(type==="ellipse-arc"){el=make("path",common);updateGeometryPath(el,{kind:"ellipse-arc",cx,cy,rx:65,ry:38,rotation:0,startAngle:Math.PI,endAngle:0,sweep:1});}
     else if(type==="path"){el=make("path",common);updateGeometryPath(el,{kind:"points",points:[{x:cx-55,y:cy+30},{x:cx-20,y:cy-30},{x:cx+15,y:cy+25},{x:cx+55,y:cy-35}]});}
-    else if(type==="cutout")el=make("path",{...common,d:`M ${cx-45} ${cy} A 45 45 0 1 0 ${cx+45} ${cy} A 45 45 0 1 0 ${cx-45} ${cy} M ${cx-18} ${cy} A 18 18 0 1 1 ${cx+18} ${cy} A 18 18 0 1 1 ${cx-18} ${cy}`,"fill-rule":"evenodd"});
     else return;
     snapshot();layer.append(el);register(el,type[0].toUpperCase()+type.slice(1)+" "+(++sequence));selectShape(el);updateCount();$("editor-status").textContent="Shape placed";
   }
@@ -339,7 +338,7 @@
   const canvasFrame=document.querySelector(".canvas-frame");
   canvas.addEventListener("dragover",e=>{if(e.dataTransfer.types.includes("text/plain")){e.preventDefault();e.dataTransfer.dropEffect="copy";canvasFrame.classList.add("drag-over");}});
   canvas.addEventListener("dragleave",e=>{if(!canvas.contains(e.relatedTarget))canvasFrame.classList.remove("drag-over");});
-  canvas.addEventListener("drop",e=>{e.preventDefault();canvasFrame.classList.remove("drag-over");const type=e.dataTransfer.getData("text/plain");if(["rect","circle","ellipse","polygon","line","curve","bezier","ellipse-arc","path","cutout"].includes(type)){createDroppedShape(type,point(e));setTool(type);}});
+  canvas.addEventListener("drop",e=>{e.preventDefault();canvasFrame.classList.remove("drag-over");const type=e.dataTransfer.getData("text/plain");if(["rect","circle","ellipse","polygon","line","curve","bezier","ellipse-arc","path"].includes(type)){createDroppedShape(type,point(e));setTool("none");}});
   [inspector.sides,inspector.width,inspector.height].forEach(input=>input.addEventListener("change",updateGeometry));
   Object.values(controls).forEach(input=>input.addEventListener("input",()=>{syncOutputs();applyProperties();}));
   $("object-name").addEventListener("change",()=>{if(selected){selected.dataset.name=$("object-name").value.trim()||selected.dataset.name;$("selected-name").textContent=selected.dataset.name;renderTracks();}});
@@ -467,10 +466,10 @@
       const targets=selectedShapes.includes(hit)?[...selectedShapes]:[hit];
       e.preventDefault();snapshot();bodyDrag={origin:p,items:targets.map(snapshotShape)};canvas.setPointerCapture(e.pointerId);return;
     }
-    if(tool==="select"||e.shiftKey){lastEmptyTap=null;e.preventDefault();beginMarquee(e,p);canvas.setPointerCapture(e.pointerId);return;}
+    if(tool==="none"||e.shiftKey){lastEmptyTap=null;e.preventDefault();beginMarquee(e,p);canvas.setPointerCapture(e.pointerId);return;}
     lastEmptyTap=null;
     e.preventDefault();snapshot();start=p;canvas.setPointerCapture(e.pointerId);
-    if(tool==="pen"||tool==="path"||tool==="cutout"){
+    if(tool==="pen"||tool==="path"){
       drawing=make("path",{...strokeAttrs(),d:"M"+start.x+" "+start.y});drawing._points=[{x:start.x,y:start.y}];
     }else{
       const attrs=strokeAttrs();drawing=make(tool==="circle"?"circle":tool==="ellipse"?"ellipse":tool==="polygon"?"polygon":tool==="line"?"line":tool==="rect"?"rect":"path",attrs);
@@ -617,10 +616,10 @@
     else if(el._points?.length)writeLiveGeometry(el,{kind:"points",points:el._points.map(pt=>({x:pt.x,y:pt.y}))});
     delete el._points;delete el._liveGeometry;
     let box;try{box=el.getBBox();}catch{box={width:0,height:0};}
-    if(box.width<2&&box.height<2){el.remove();return;}
+    if(box.width<2&&box.height<2){el.remove();setTool("none");return;}
     register(el,tool==="bezier"?"Bezier Curve "+(++sequence):tool==="ellipse-arc"?"Ellipse Arc "+(++sequence):tool[0].toUpperCase()+tool.slice(1)+" "+(++sequence));
     lastEmptyTap={time:performance.now(),clientX:lastPointerClientX,clientY:lastPointerClientY,shape:el};
-    selectShape(el);updateCount();$("editor-status").textContent="Unsaved changes";
+    selectShape(el);updateCount();setTool("none");$("editor-status").textContent="Unsaved changes";
   }
   canvas.addEventListener("pointerup",finish);canvas.addEventListener("pointercancel",finish);
   ["safe-area-toggle","guidelines-toggle","grid-point-toggle"].forEach(id=>$(id).addEventListener("change",drawGuides));drawGuides();
@@ -656,7 +655,7 @@
         selectShapes(previous,previous[0]||null);return;
       }
       if($("shortcuts-modal").classList.contains("show")){$("shortcuts-modal").classList.remove("show");return;}
-      selectShape(null);setTool("select");return;
+      selectShape(null);setTool("none");return;
     }
     if(ctrl&&key==="z"&&!e.shiftKey){e.preventDefault();undoAction();return;}
     if(ctrl&&(key==="y"||(key==="z"&&e.shiftKey))){e.preventDefault();redoAction();return;}
@@ -664,7 +663,7 @@
     if(ctrl&&key==="c"){e.preventDefault();copySelectedShapes();return;}
     if(ctrl&&key==="v"){e.preventDefault();pasteCopiedShapes();return;}
     if(e.key==="Delete"||e.key==="Backspace"){if(selectedShapes.length||selected){e.preventDefault();deleteSelectedShapes();}return;}
-    if(key==="v"&&!ctrl&&!e.altKey&&!e.metaKey){setTool("select");return;}
+    if(key==="v"&&!ctrl&&!e.altKey&&!e.metaKey){selectShape(null);setTool("none");return;}
     if(key==="+"||key==="="){zoomTo(zoomLevel+.25);return;}
     if(key==="-"){zoomTo(zoomLevel-.25);return;}
     if(key==="0"){resetView();return;}
