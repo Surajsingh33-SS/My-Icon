@@ -436,7 +436,7 @@
       const enabled=document.createElement("input");enabled.type="checkbox";enabled.checked=step.enabled!==false;
       enabled.setAttribute("aria-label","Enable step "+(index+1));
       enabled.addEventListener("change",()=>editMotionRecipeStep(index,{enabled:enabled.checked}));
-      const enabledText=document.createElement("span");enabledText.textContent="On";
+      const enabledText=document.createElement("span");enabledText.textContent=step.enabled===false?"Off":"On";
       enabledLabel.append(enabled,enabledText);heading.append(drag,stepName,enabledLabel);
 
       const settings=document.createElement("div");settings.className="recipe-step-settings";
