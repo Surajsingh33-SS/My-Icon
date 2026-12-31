@@ -127,11 +127,8 @@
     writeLiveGeometry(el,g);
     if(g.kind==="curve"){
       const start=curvePoint(g,g.startAngle),end=curvePoint(g,g.endAngle),delta=normalizedArcDelta(g.startAngle,g.endAngle,g.sweep??1);
-      const rawDelta=g.endAngle-g.startAngle;
-      if(Math.abs(Math.sin(rawDelta/2))<.001&&Math.cos(rawDelta)>.999){
-        const direction=(g.sweep??1),mid=curvePoint(g,g.startAngle+direction*Math.PI);
-        el.setAttribute("d","M "+fmt(start.x)+" "+fmt(start.y)+" A "+fmt(g.radius)+" "+fmt(g.radius)+" 0 1 "+(g.sweep??1)+" "+fmt(mid.x)+" "+fmt(mid.y)+" A "+fmt(g.radius)+" "+fmt(g.radius)+" 0 1 "+(g.sweep??1)+" "+fmt(start.x)+" "+fmt(start.y));
-      }else el.setAttribute("d","M "+fmt(start.x)+" "+fmt(start.y)+" A "+fmt(g.radius)+" "+fmt(g.radius)+" 0 "+(Math.abs(delta)>Math.PI?1:0)+" "+(g.sweep??1)+" "+fmt(end.x)+" "+fmt(end.y));
+      const span=Math.abs(delta);
+      el.setAttribute("d","M "+fmt(start.x)+" "+fmt(start.y)+" A "+fmt(g.radius)+" "+fmt(g.radius)+" 0 "+(span>Math.PI?1:0)+" "+(g.sweep??1)+" "+fmt(end.x)+" "+fmt(end.y));
     }else if(g.kind==="ellipse-arc"){
       const start=ellipseArcPoint(g,g.startAngle),end=ellipseArcPoint(g,g.endAngle),delta=normalizedArcDelta(g.startAngle,g.endAngle,g.sweep??1);
       el.setAttribute("d","M "+fmt(start.x)+" "+fmt(start.y)+" A "+fmt(g.rx)+" "+fmt(g.ry)+" "+fmt((g.rotation||0)*180/Math.PI)+" "+(Math.abs(delta)>Math.PI?1:0)+" "+(g.sweep??1)+" "+fmt(end.x)+" "+fmt(end.y));
