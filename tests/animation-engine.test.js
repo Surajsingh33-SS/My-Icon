@@ -38,3 +38,37 @@ test("after endpoint contact the arc grows from the other end in the opposite di
 });
 
 test("arc span remains signed after endpoints meet and grows from the opposite end",()=>{const path={kind:"circular-endpoints",cx:60,cy:70,radius:25,startAngle:0,endAngle:Math.PI/2,sweep:1,startTime:0,direction:1};const speed={duration:1,leadingMultiplier:1.5,trailingMultiplier:.5,leadingEasing:"linear",trailingEasing:"linear"};const contact=evaluateCurveEndpoints(path,speed,.25),after=evaluateCurveEndpoints(path,speed,.3),further=evaluateCurveEndpoints(path,speed,.4);assert.ok(Math.abs(contact.arcSpan)<1e-8);assert.ok(after.arcSpan<0);assert.ok(Math.abs(further.arcSpan)>Math.abs(after.arcSpan));});
+
+
+test("sequential actions are scheduled after the previous action",()=>{
+  const {appendSequenceAction}=require("../animation-engine.js");
+  const first=appendSequenceAction([],"draw",0,1,{easing:"linear"});
+  const second=appendSequenceAction(first,"spin",0,2,{easing:"linear"});
+  const third=appendSequenceAction(second,"recoil",0,1,{easing:"linear",amount:10});
+  assert.deepEqual(third.map(a=>a.startTime),[0,1,3]);
+});
+test("sequence evaluator holds completed drawing and spin while recoil returns to rest",()=>{
+  const {evaluateActionSequence}=require("../animation-engine.js");
+  const actions=[
+    {type:"draw",startTime:0,duration:1,easing:"linear"},
+    {type:"spin",startTime:1,duration:2,easing:"linear"},
+    {type:"recoil",startTime:3,duration:1,easing:"linear",amount:10}
+  ];
+  const duringSpin=evaluateActionSequence(actions,2);
+  assert.equal(duringSpin.drawProgress,1);assert.equal(duringSpin.rotation,180);assert.equal(duringSpin.translateX,0);
+  const duringRecoil=evaluateActionSequence(actions,3.5);
+  assert.equal(duringRecoil.rotation,360);assert.ok(Math.abs(duringRecoil.translateX-10)<1e-8);
+  const after=evaluateActionSequence(actions,4.5);
+  assert.equal(after.rotation,360);assert.ok(Math.abs(after.translateX)<1e-8);assert.equal(after.scale,1);
+});
+test("pulse action returns to neutral scale at both ends",()=>{
+  const {evaluateActionSequence}=require("../animation-engine.js");
+  const actions=[{type:"pulse",startTime:2,duration:1,easing:"linear"}];
+  assert.equal(evaluateActionSequence(actions,2).scale,1);
+  assert.ok(evaluateActionSequence(actions,2.5).scale>1);
+  assert.ok(Math.abs(evaluateActionSequence(actions,3).scale-1)<1e-8);
+});
+test("unsupported sequence actions are rejected",()=>{
+  const {appendSequenceAction}=require("../animation-engine.js");
+  assert.throws(()=>appendSequenceAction([],"mystery",0,1),/Unsupported sequence action/);
+});
