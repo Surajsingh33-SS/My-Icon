@@ -78,3 +78,21 @@ button{color:inherit}
 @media(max-width:1050px){.editor-shell{grid-template-columns:220px minmax(280px,1fr) 250px}.canvas-frame{width:min(440px,calc(100% - 32px),min(60vh,60vw))}}
 @media(max-width:760px){body{overflow:auto}.topbar{height:auto;min-height:48px;padding:8px 12px;gap:8px}.top-actions{gap:5px}.status{display:none}.editor-shell{height:auto;min-height:calc(100dvh - 48px);display:flex;flex-direction:column;overflow:visible}.canvas-area{order:0;min-height:0}.canvas-heading{padding:10px 12px}.canvas-frame{width:min(480px,calc(100vw - 28px));margin:16px auto}.canvas-footer{padding:9px 12px}.tool-panel{order:1;width:100%;height:auto;overflow:visible;border-right:0;border-top:1px solid var(--border-subtle)}.tool-list{grid-template-columns:repeat(4,minmax(0,1fr));padding:12px}.tool{min-height:62px}.control-section{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}.control-section label{align-self:end}.control-section input[type=color],.control-section input[type=range],.control-section select{min-width:0}.hint{margin-bottom:14px}.properties-panel{order:2;width:100%;height:auto;overflow:visible;border-left:0;border-top:1px solid var(--border-subtle)}}
 @media(max-width:420px){.brand{font-size:12px}.button{padding:6px 8px;font-size:10px}.canvas-tag{display:none}.control-section{grid-template-columns:1fr}.tool-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Advanced Live Editor controls — isolated from the Static Editor. */
+.import-button{display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.timeline-card{margin:14px;padding:12px;border:1px solid var(--border-subtle);border-radius:var(--radius-md);background:var(--bg-surface)}
+.timeline-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--text-secondary);font-size:10px;letter-spacing:.45px}
+.animation-list{display:flex;flex-direction:column;gap:7px;margin-top:10px}
+.animation-list p{margin:0;color:var(--text-muted);font-size:10px;line-height:1.5}
+.animation-track{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;border:1px solid var(--border-subtle);border-radius:var(--radius-sm);background:var(--bg-input);color:var(--text-secondary);font-size:10px}
+.animation-track strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-primary);font-weight:600}
+.animation-track span{flex:none;color:var(--accent);font-family:var(--font-mono);font-size:9px}
+@keyframes live-bounce{0%,100%{transform:translateY(0)}45%{transform:translateY(calc(var(--anim-intensity,12)*-1px))}}
+@keyframes live-shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(calc(var(--anim-intensity,12)*-1px))}40%,80%{transform:translateX(var(--anim-intensity,12px))}}
+@keyframes live-fade{0%,100%{opacity:1}50%{opacity:.12}}
+@keyframes live-swing{0%,100%{transform:rotate(0)}25%{transform:rotate(calc(var(--anim-intensity,12)*-1deg))}75%{transform:rotate(var(--anim-intensity,12deg))}}
+@keyframes live-draw{to{stroke-dashoffset:0}}
+.anim-bounce,.anim-shake,.anim-fade,.anim-swing{transform-box:fill-box;transform-origin:center}
+.anim-bounce{animation-name:live-bounce}.anim-shake{animation-name:live-shake}.anim-fade{animation-name:live-fade}.anim-swing{animation-name:live-swing}
+.anim-draw{stroke-dasharray:var(--draw-length,1000);stroke-dashoffset:var(--draw-length,1000);animation-name:live-draw}
