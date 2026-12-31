@@ -47,12 +47,12 @@ A curve keeps a stable centre and radius. Its two endpoint angles are independen
 
 ### Phase 2 — Independent track engine
 - [ ] Introduce a versioned per-object animation model.
-- [ ] Separate geometry, drawing, path, speed, transform and appearance tracks.
+- [ ] Separate geometry, drawing, path, speed, transform and appearance tracks across all object types (the drawing and elastic-arc track evaluators are in place).
 - [ ] Migrate existing keyframes without losing current editor documents.
 - [ ] Add visible, individually selectable track rows.
 
 ### Phase 3 — Easy animation authoring
-- [ ] Stroke reveal with per-object start time and draw duration.
+- [x] Stroke reveal with per-object start time, independent duration and easing.
 - [x] Independent curve endpoint paths and speed profiles for the elastic-arc preset.
 - [x] Editable leading/trailing speed controls for the elastic-arc preset.
 - [ ] Add arbitrary custom path editing and keyframed speed profiles.
