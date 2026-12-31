@@ -51,7 +51,7 @@
           <option value="shake">Shake</option>
           <option value="fade">Fade</option>
           <option value="swing">Swing</option>
-          <option value="draw">Draw reveal</option>
+          
         </select>
         <label for="duration">Duration <output id="duration-value">2.0s</output></label>
         <input id="duration" type="range" min="0.25" max="10" step="0.25" value="2">
@@ -90,11 +90,10 @@
 <button id="undo-button" class="float-btn" type="button" title="Undo (Ctrl+Z)" disabled>↶</button><button id="redo-button" class="float-btn" type="button" title="Redo (Ctrl+Y)" disabled>↷</button><span class="toolbar-divider"></span>
 <button id="zoom-in-button" class="float-btn" type="button" title="Zoom in">+</button><span id="zoom-label" class="float-zoom-level">100%</span><button id="zoom-out-button" class="float-btn" type="button" title="Zoom out">−</button><button id="zoom-reset-button" class="float-btn" type="button" title="Reset zoom">⟲</button><button id="fit-button" class="float-btn" type="button" title="Fit view">⌗</button></div>
 </div>
-<div class="canvas-footer" aria-label="Animation timeline"><div class="timeline-ruler"><span>0s</span><span>0.6s</span><span>1.2s</span><span>1.8s</span><span>2.4s</span><span id="timeline-end-label">3s</span></div><input id="timeline-scrubber" class="timeline-scrubber" type="range" min="0" max="3" step="0.1" value="0" aria-label="Animation timestamp"><div id="timeline-keyframes" class="timeline-keyframes"></div></div>
+
     </section>
     <aside class="properties-panel panel">
       
-      <div class="timeline-toolbar"><div><strong>ANIMATION TIMELINE</strong><span class="timeline-help">Build from 0s; edit later timestamps. Deletions keep earlier frames.</span></div><div class="timeline-actions"><button id="timeline-play" class="button quiet" type="button">▶ Play</button><label>Time <input id="timeline-time-input" type="number" min="0" max="10" step="0.1" value="0"> s</label><label>End <input id="timeline-duration" type="number" min="0.5" max="120" step="0.1" value="3"> s</label></div></div>
       <div class="panel-heading"><span>PROPERTIES</span><small>OBJECT</small></div>
       <div id="selection-empty" class="empty-selection">Select an object on the canvas to edit its properties.</div>
       <div id="selection-details" hidden>
@@ -110,31 +109,22 @@
           <div id="inspector-line-angle-row" class="inspector-field" hidden><label for="line-angle">Angle (°)</label><input id="line-angle" type="number" min="-360" max="360" step="0.1" value="0"></div>
           <div id="polygon-corner-angle-row" class="inspector-field" hidden><label for="polygon-corner-angle">Corner angle (°)</label><input id="polygon-corner-angle" type="number" min="1" max="179" step="0.1" value="90" hidden></div>
         </div>
-        <div id="curve-motion-controls" class="curve-motion-controls" hidden>
-          <strong>CURVE HANDLE TRACK</strong>
-          <p>Animate the two curve endpoints independently. This track is separate from the object's animation effect.</p>
-          <label for="curve-leading-speed">Leading end speed <output id="curve-leading-speed-value">1.50×</output></label>
-          <input id="curve-leading-speed" type="range" min="0.05" max="3" step="0.05" value="1.5" disabled>
-          <label for="curve-trailing-speed">Trailing end speed <output id="curve-trailing-speed-value">0.55×</output></label>
-          <input id="curve-trailing-speed" type="range" min="0.05" max="3" step="0.05" value="0.55" disabled>
-          <button id="apply-elastic-arc" class="button quiet" type="button">Add handle track</button>
-          <small>Duration and delay are controlled above. Each endpoint has its own speed; the centre and radius stay fixed.</small>
-        </div>
-        <div id="sequence-action-controls" class="curve-motion-controls" hidden>
-          <strong>SEQUENTIAL ACTIONS</strong>
-          <p>Add actions that play one after another on the selected object.</p>
-          <label for="sequence-action-type">Action</label>
-          <select id="sequence-action-type"><option value="draw">Draw on</option><option value="spin">Spin</option><option value="recoil">Recoil</option><option value="pulse">Pulse</option></select>
-          <label for="sequence-action-duration">Duration (seconds)</label>
-          <input id="sequence-action-duration" type="number" min="0.1" max="60" step="0.1" value="1" />
-          <button id="sequence-action-add" class="button quiet" type="button">Add next action</button>
-          <div id="sequence-action-list" class="sequence-action-list" aria-live="polite">No actions added.</div>
-          <button id="sequence-action-clear" class="button quiet" type="button">Clear action sequence</button>
-          <small>Actions are previewed on the timeline in their listed order. Existing object and curve tracks remain separate.</small>
+        <div id="sequence-action-controls" class="motion-recipe-card" hidden>
+          <strong>MOTION RECIPE</strong>
+          <p>Build this object's animation from ordered effects. Effects play automatically one after another.</p>
+          <label for="sequence-action-type">Add effect</label>
+          <select id="sequence-action-type"><option value="draw">Draw reveal</option><option value="spin">Spin</option><option value="recoil">Recoil</option><option value="pulse">Pulse</option><option value="alarm-ring">Alarm ring</option><option value="coin-flip">Coin flip</option></select>
+          <label for="sequence-action-duration">Effect duration (seconds)</label>
+          <input id="sequence-action-duration" type="number" min="0.05" max="60" step="0.05" value="1">
+          <button id="sequence-action-add" class="button quiet" type="button">+ Add effect</button>
+          <div id="sequence-action-list" class="sequence-action-list" aria-live="polite">No steps yet.</div>
+          <label for="recipe-repeat">Repeat recipe</label>
+          <select id="recipe-repeat"><option value="infinite">Infinite</option><option value="1">Once</option><option value="2">2 times</option><option value="3">3 times</option><option value="5">5 times</option></select>
+          <button id="sequence-action-clear" class="button quiet" type="button">Clear recipe</button>
         </div>
         <button id="delete-button" class="button danger" type="button">Delete selected</button>
       </div>
-      <div class="timeline-card"><div class="timeline-heading"><strong>OBJECT &amp; ANIMATION TRACKS</strong><button id="preview-button" class="button quiet" type="button">▶ Preview</button></div><div id="animation-list" class="animation-list"><p>No animated objects yet.</p></div></div><div class="tip-card"><strong>Live SVG workflow</strong><p>Each object can have its own effect and timing. Export creates a standalone animated SVG.</p></div>
+      <div class="motion-playback-card"><strong>LIVE PREVIEW</strong><p>Animations play directly on the canvas while you edit.</p><button id="preview-button" class="button quiet" type="button">Ⅱ Pause animations</button></div><div class="tip-card"><strong>Live SVG workflow</strong><p>Each object can have its own effect and timing. Export creates a standalone animated SVG.</p></div>
     </aside>
   </main>
   <section id="shortcuts-modal" class="live-shortcuts-modal" aria-label="Keyboard shortcuts" aria-modal="true" role="dialog">
