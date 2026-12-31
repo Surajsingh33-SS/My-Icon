@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090a0f">
+  <title>Live Icon Editor — Icon Maker</title>
+  <link rel="stylesheet" href="live-editor.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html#live-icons" aria-label="Back to Live Icons gallery">‹ <span>Live Icons</span></a>
+    <div class="top-actions">
+      <span class="status" id="editor-status" aria-live="polite">New live icon</span>
+      <button id="clear-button" class="button quiet" type="button">Clear</button>
+      <button id="export-button" class="button primary" type="button">Export SVG</button>
+    </div>
+  </header>
+  <main class="editor-shell">
+    <aside class="tool-panel panel">
+      <div class="panel-heading"><span>TOOLS</span><small>DRAW</small></div>
+      <div class="tool-list" role="group" aria-label="Drawing tools">
+        <button class="tool active" data-tool="select" type="button" aria-pressed="true">↖ <span>Select</span></button>
+        <button class="tool" data-tool="rect" type="button" aria-pressed="false">▭ <span>Rectangle</span></button>
+        <button class="tool" data-tool="circle" type="button" aria-pressed="false">◯ <span>Circle</span></button>
+        <button class="tool" data-tool="line" type="button" aria-pressed="false">／ <span>Line</span></button>
+      </div>
+      <div class="control-section">
+        <label for="fill-color">Fill colour</label>
+        <input id="fill-color" type="color" value="#ff0077">
+        <label for="stroke-color">Stroke colour</label>
+        <input id="stroke-color" type="color" value="#ffffff">
+        <label for="stroke-width">Stroke width <output id="stroke-width-value">3</output></label>
+        <input id="stroke-width" type="range" min="0" max="12" value="3">
+      </div>
+      <div class="control-section">
+        <label for="animation">Animation</label>
+        <select id="animation">
+          <option value="none">None</option>
+          <option value="pulse">Pulse</option>
+          <option value="float">Float</option>
+          <option value="rotate">Rotate</option>
+        </select>
+        <label for="duration">Duration <output id="duration-value">2.0s</output></label>
+        <input id="duration" type="range" min="0.5" max="6" step="0.5" value="2">
+      </div>
+      <p class="hint">Choose a shape tool, then drag on the canvas. Select a shape to apply animation.</p>
+    </aside>
+    <section class="canvas-area">
+      <div class="canvas-heading"><div><h1>Live Icon Editor</h1><p>Create a shape and preview a simple animation.</p></div><span class="canvas-tag">SVG · LIVE PREVIEW</span></div>
+      <div class="canvas-frame">
+        <svg id="icon-canvas" viewBox="0 0 480 480" role="img" aria-label="Live icon drawing canvas">
+          <defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="currentColor" stroke-opacity=".08" stroke-width="1"/></pattern></defs>
+          <rect width="480" height="480" fill="url(#grid)"></rect>
+          <g id="shape-layer"></g>
+        </svg>
+      </div>
+      <div class="canvas-footer"><span id="shape-count">0 objects</span><span>480 × 480 viewBox</span></div>
+    </section>
+    <aside class="properties-panel panel">
+      <div class="panel-heading"><span>PROPERTIES</span><small>OBJECT</small></div>
+      <div id="selection-empty" class="empty-selection">Select an object on the canvas to edit its properties.</div>
+      <div id="selection-details" hidden>
+        <p class="selected-name" id="selected-name">Shape selected</p>
+        <button id="delete-button" class="button danger" type="button">Delete selected</button>
+      </div>
+      <div class="tip-card"><strong>Getting started</strong><p>This is the first isolated Live Editor foundation. Timeline and advanced animation controls can be added later without changing the Static Editor.</p></div>
+    </aside>
+  </main>
+  <script src="live-editor.js"></script>
+</body>
+</html>
