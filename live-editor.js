@@ -672,7 +672,11 @@
       for(let i=0;i+1<nums.length;i+=2)shifted.push((nums[i]+dx)+","+(nums[i+1]+dy));
       el.setAttribute("points",shifted.join(" "));
     }else{
-      el.setAttribute("transform",("translate("+dx+" "+dy+") "+(a.transform||"")).trim());
+      const sequence=readTrackData(el,"sequenceActions"),hasSequence=Array.isArray(sequence)&&sequence.length>0;
+      const baseTransform=hasSequence?(el.dataset.sequenceBaseTransform||""):(a.transform||"");
+      const movedTransform=("translate("+dx+" "+dy+") "+baseTransform).trim();
+      if(hasSequence){el.dataset.sequenceBaseTransform=movedTransform;el.setAttribute("transform",movedTransform);applySequenceTrack(el,timelineTime);}
+      else el.setAttribute("transform",movedTransform);
     }
   }
   function updateMarquee(p){
@@ -978,7 +982,7 @@
     if(selected.dataset.sequenceBaseDasharray===undefined)selected.dataset.sequenceBaseDasharray=selected.getAttribute("stroke-dasharray")||"";
     if(selected.dataset.sequenceBaseDashoffset===undefined)selected.dataset.sequenceBaseDashoffset=selected.getAttribute("stroke-dashoffset")||"";
     const actions=window.LiveIconAnimation.appendSequenceAction(readTrackData(selected,"sequenceActions")||[],type,timelineTime,duration,{easing:"ease-in-out",amount:12});
-    selected.dataset.sequenceActions=JSON.stringify(actions);applySequenceTrack(selected,timelineTime);recordKeyframe(selected);syncSequenceActionControls();renderTracks();renderTimelineAt(timelineTime);$("editor-status").textContent="Sequence action added";
+    selected.dataset.sequenceActions=JSON.stringify(actions);const last=actions[actions.length-1];timelineDuration=Math.min(120,Math.max(timelineDuration,Math.ceil((last.startTime+last.duration)*10)/10));applySequenceTrack(selected,timelineTime);recordKeyframe(selected);syncSequenceActionControls();renderTracks();renderTimelineAt(timelineTime);renderTimeline();$("editor-status").textContent="Sequence action added";
   });
   $("sequence-action-clear")?.addEventListener("click",()=>{
     if(!selected||!selected.dataset.sequenceActions)return;snapshot();
