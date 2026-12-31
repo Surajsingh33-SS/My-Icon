@@ -309,7 +309,6 @@
   function setValue(input,value){if(!input)return;if(input.type==="color"){if(/^#[0-9a-f]{6}$/i.test(value||""))input.value=value;}else input.value=value;}
   function readTrackData(el,key){try{return JSON.parse(el?.dataset?.[key]||"null");}catch{return null;}}
   function syncOutputs(){$("stroke-width-value").textContent=controls.strokeWidth.value;$("duration-value").textContent=Number(controls.duration.value).toFixed(2).replace(/0+$/,"").replace(/\.$/,"")+"s";$("delay-value").textContent=Number(controls.delay.value)+"s";$("intensity-value").textContent=controls.intensity.value;}
-  function syncOutputs(){$("stroke-width-value").textContent=controls.strokeWidth.value;$("duration-value").textContent=Number(controls.duration.value).toFixed(2).replace(/0+$/,"").replace(/\.$/,"")+"s";$("delay-value").textContent=Number(controls.delay.value)+"s";$("intensity-value").textContent=controls.intensity.value;}
   function selectShapes(elements,primary=elements[0]||null){
     selectedShapes=[...new Set(elements)].filter(el=>shapes.includes(el));
     const nextSelected=selectedShapes.includes(primary)?primary:(selectedShapes[0]||null);
@@ -383,8 +382,6 @@
   }
   function selectShape(el){selectShapes(el?[el]:[],el);}
   function toggleShapeSelection(el){const next=selectedShapes.includes(el)?selectedShapes.filter(item=>item!==el):[...selectedShapes,el];selectShapes(next,el);return next.includes(el);}
-  function selectShape(el){selectShapes(el?[el]:[],el);}
-  function toggleShapeSelection(el){const next=selectedShapes.includes(el)?selectedShapes.filter(item=>item!==el):[...selectedShapes,el];selectShapes(next,el);return next.includes(el);}
   function applyAnimation(el){
     if(!el)return;
     ["pulse","float","rotate","bounce","shake","fade","swing","draw"].forEach(a=>el.classList.remove("anim-"+a));
@@ -419,7 +416,7 @@
   }
   function updateCount(){const count=$("shape-count");if(count)count.textContent=shapes.length+" object"+(shapes.length===1?"":"s");}
   function register(el,name){el.dataset.shape="true";el.dataset.name=name||("Object "+(++sequence));shapes.push(el);}
-    function polygonPoints(cx,cy,rx,ry,sides){const n=Math.max(3,Math.min(24,Math.round(Number(sides)||5)));return Array.from({length:n},(_,i)=>{const a=-Math.PI/2+i*Math.PI*2/n;return (cx+Math.cos(a)*rx).toFixed(2)+","+(cy+Math.sin(a)*ry).toFixed(2);}).join(" ");}
+  function polygonPoints(cx,cy,rx,ry,sides){const n=Math.max(3,Math.min(24,Math.round(Number(sides)||5)));return Array.from({length:n},(_,i)=>{const a=-Math.PI/2+i*Math.PI*2/n;return (cx+Math.cos(a)*rx).toFixed(2)+","+(cy+Math.sin(a)*ry).toFixed(2);}).join(" ");}
   function createDroppedShape(type,p){
     const cx=Math.max(30,Math.min(450,p.x)),cy=Math.max(30,Math.min(450,p.y)),w=type==="line"?110:100,h=type==="line"?0:100;
     const common=strokeAttrs();
