@@ -19,3 +19,20 @@ test("drawing speed easing changes progress without changing its start time",()=
   const easeIn=evaluateDrawingProgress(path,{duration:2,easing:"ease-in"},.5);
   assert.ok(easeIn<linear);
 });
+
+test("elastic arc collapses to zero at endpoint contact instead of becoming a circle",()=>{
+  const path={kind:"circular-endpoints",cx:60,cy:70,radius:25,startAngle:0,endAngle:Math.PI/2,sweep:1,startTime:0,direction:1};
+  const speed={duration:1,leadingMultiplier:1.5,trailingMultiplier:.5,leadingEasing:"linear",trailingEasing:"linear"};
+  const contact=evaluateCurveEndpoints(path,speed,.25);
+  assert.ok(Math.abs(contact.arcSpan)<1e-8);
+  assert.ok(Math.abs(contact.endAngle-contact.startAngle)<1e-8);
+});
+test("after endpoint contact the arc grows from the other end in the opposite direction",()=>{
+  const path={kind:"circular-endpoints",cx:60,cy:70,radius:25,startAngle:0,endAngle:Math.PI/2,sweep:1,startTime:0,direction:1};
+  const speed={duration:1,leadingMultiplier:1.5,trailingMultiplier:.5,leadingEasing:"linear",trailingEasing:"linear"};
+  const after=evaluateCurveEndpoints(path,speed,.3);
+  assert.ok(after.arcSpan<0);
+  assert.equal(after.sweep,-1);
+  assert.ok(after.arcSpan>-.5);
+  assert.ok(after.endAngle<after.startAngle);
+});
