@@ -233,3 +233,13 @@ button{color:inherit}
 #icon-canvas [data-timeline-hidden="true"]{visibility:hidden!important}
 .animation-track.is-history{border-style:dashed;opacity:.82}
 .animation-track.is-history span{color:var(--text-muted)}
+
+/* Curve motion controls: compact, discoverable and only shown for circular arcs. */
+.curve-motion-controls{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid var(--accent-border);border-radius:var(--radius-md);background:var(--accent-light)}
+.curve-motion-controls[hidden]{display:none!important}
+.curve-motion-controls>strong{color:var(--text-secondary);font-size:10px;letter-spacing:.5px}
+.curve-motion-controls p,.curve-motion-controls small{margin:0;color:var(--text-muted);font-size:10px;line-height:1.5}
+.curve-motion-controls label{display:flex;justify-content:space-between;gap:8px;color:var(--text-secondary);font-size:10px;font-weight:650}
+.curve-motion-controls output{color:var(--accent);font-family:var(--font-mono)}
+.curve-motion-controls input[type=range]{width:100%;accent-color:var(--accent)}
+.curve-motion-controls input:disabled{opacity:.45}
