@@ -71,11 +71,11 @@
       <div class="path-style"><span>Path drawing style</span><label><input type="checkbox" id="curve-path"> Curve path</label></div><p class="hint">Choose a drawing tool, then draw on the workspace. Click an existing shape to edit it.</p>
     </aside>
     <section class="canvas-area">
-      <div class="canvas-heading"><div class="workspace-title"><h1>Workspace</h1><span>24 × 24 px</span></div><div class="workspace-options"><button type="button" class="workspace-chip active">24×24</button><button type="button" class="workspace-chip">32×32</button><label><input type="checkbox" checked> Safe Area</label><label><input type="checkbox" checked> Guidelines</label><label><input type="checkbox"> Grid point</label></div></div>
+      <div class="canvas-heading"><div class="workspace-title"><h1>Workspace</h1><span>24 × 24 px</span></div><div class="workspace-options"><button type="button" class="workspace-chip active">24×24</button><button type="button" class="workspace-chip">32×32</button><label><input id="safe-area-toggle" type="checkbox" checked> Safe Area</label><label><input id="guidelines-toggle" type="checkbox" checked> Guidelines</label><label><input id="grid-point-toggle" type="checkbox"> Grid point</label></div></div>
       <div class="canvas-frame">
         <svg id="icon-canvas" viewBox="0 0 480 480" role="img" aria-label="Live icon drawing canvas">
           <defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="currentColor" stroke-opacity=".08" stroke-width="1"/></pattern></defs>
-          <rect width="480" height="480" fill="url(#grid)"></rect>
+          <rect id="canvas-grid" width="480" height="480" fill="url(#grid)"></rect>
           <g id="shape-layer"></g>
         </svg>
       </div>
