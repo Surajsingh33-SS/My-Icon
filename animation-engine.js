@@ -51,7 +51,7 @@ function play(element,value){
  if(draw&&typeof element.getTotalLength==="function"){
   try{const length=element.getTotalLength();if(Number.isFinite(length)&&length>0){element.style.strokeDasharray=String(length);const start=draw.startMs/compiled.totalMs,end=draw.endMs/compiled.totalMs;const frames=uniqueFrames([{strokeDashoffset:length,offset:0},{strokeDashoffset:length,offset:start,easing:draw.easing},{strokeDashoffset:0,offset:end,easing:draw.easing},{strokeDashoffset:0,offset:1}]);animations.push(element.animate(frames,{duration:compiled.totalMs,iterations:compiled.iterations,easing:"linear",fill:"both"}));}}catch{}
  }
- const record={animations,restore};active.set(element,record);animations.forEach(a=>a.play());return record;
+ const record={animations,restore,stepPreview:false};active.set(element,record);animations.forEach(a=>a.play());return record;
 }
 function moveStep(steps,from,to){
  const next=normalizeRecipe({steps}).steps;
@@ -66,11 +66,14 @@ function duplicateStep(steps,index){
 function previewStep(element,value,index){
  const recipe=normalizeRecipe(value),step=recipe.steps[index];
  if(!step)return null;
- return play(element,{version:1,repeat:"1",steps:[{...step,enabled:true}]});
+ const record=play(element,{version:1,repeat:"1",steps:[{...step,enabled:true}]});
+ if(record)record.stepPreview=true;
+ return record;
 }
 function pauseAll(){active.forEach(r=>r.animations.forEach(a=>{try{a.pause();}catch{}}));}
 function resume(element,value){
  const record=active.get(element);
+ if(record&&record.stepPreview)return value?play(element,value):null;
  if(record){record.animations.forEach(a=>{try{a.play();}catch{}});return record;}
  return value?play(element,value):null;
 }
