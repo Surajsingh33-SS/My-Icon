@@ -14311,6 +14311,10 @@ if (finishCategoryManuallyChanged) {
         startNewProjectInActiveGallery();
     });
 
+    document.getElementById("live-editor-button")?.addEventListener("click", () => {
+        window.location.href = "live-editor.html";
+    });
+
     function renderUnfinishedProjects() {
         const list = document.getElementById("unfinished-project-list");
         if (!list) return;
