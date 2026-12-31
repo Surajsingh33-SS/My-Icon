@@ -15,7 +15,7 @@
     <a class="brand" href="index.html#live-icons" aria-label="Back to Live Icons gallery">‹ <span>Live Icons</span></a>
     <div class="top-actions">
       <span class="status" id="editor-status" aria-live="polite">New live icon</span>
-      <label class="button quiet import-button" for="svg-import">Import SVG</label><input id="svg-import" type="file" accept=".svg,image/svg+xml" hidden><button id="clear-button" class="button quiet" type="button">Clear</button>
+      <label class="button quiet import-button" for="svg-import">Import SVG</label><input id="svg-import" type="file" accept=".svg,image/svg+xml" hidden><button id="shortcuts-button" class="button quiet" type="button" title="Keyboard shortcuts (?)">Shortcuts</button><button id="clear-button" class="button quiet" type="button">Clear</button>
       <button id="export-button" class="button primary" type="button">Export SVG</button>
     </div>
   </header>
@@ -23,6 +23,7 @@
     <aside class="tool-panel panel">
       <div class="panel-heading"><span>TOOLS</span><small>DRAW</small></div>
       <div class="tool-list" role="group" aria-label="Drawing tools">
+        <button class="tool" data-tool="select" type="button" aria-pressed="false" title="Select, move and drag a marquee around multiple objects (V)"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 4 24 20 16 21 20 29 16 31 12 23 7 29Z"/></svg><span>Select</span></button>
         <button class="tool" draggable="true" data-tool="line" type="button" aria-pressed="false" title="Draw a straight line"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 27 27 5"/></svg><span>Line</span></button>
         <button class="tool" draggable="true" data-tool="curve" type="button" aria-pressed="false" title="Draw a circular arc"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 23A11 11 0 0 1 27 23"/></svg><span>Curve</span></button>
         <button class="tool" draggable="true" data-tool="bezier" type="button" aria-pressed="false" title="Draw a Bézier curve"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 21C10 7 19 27 27 10"/></svg><span>Bezier Curve</span></button>
@@ -74,12 +75,32 @@
       <div class="canvas-heading"><div class="workspace-title"><h1>Workspace</h1><span>24 × 24 px</span></div><div class="workspace-options"><button type="button" class="workspace-chip active">24×24</button><button type="button" class="workspace-chip">32×32</button><label><input id="safe-area-toggle" type="checkbox" checked> Safe Area</label><label><input id="guidelines-toggle" type="checkbox" checked> Guidelines</label><label><input id="grid-point-toggle" type="checkbox"> Grid point</label></div></div>
       <div class="canvas-frame">
         <svg id="icon-canvas" viewBox="0 0 480 480" role="img" aria-label="Live icon drawing canvas">
-          <defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="currentColor" stroke-opacity=".08" stroke-width="1"/></pattern></defs>
-          <rect id="canvas-grid" width="480" height="480" fill="url(#grid)"></rect>
+          <defs>
+            <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#52617c" stroke-opacity=".32" stroke-width="1"/></pattern>
+            <pattern id="major-grid" width="60" height="60" patternUnits="userSpaceOnUse"><path d="M60 0H0V60" fill="none" stroke="#91a9d5" stroke-opacity=".5" stroke-width="1.4"/></pattern>
+            <pattern id="half-grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#64748b" stroke-opacity=".32" stroke-width=".7"/></pattern>
+            <pattern id="quarter-grid" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M5 0H0V5" fill="none" stroke="#64748b" stroke-opacity=".24" stroke-width=".55"/></pattern>
+          </defs>
+          <rect id="canvas-grid" width="480" height="480" fill="url(#grid)" pointer-events="none"></rect>
+          <rect id="canvas-major-grid" width="480" height="480" fill="url(#major-grid)" pointer-events="none"></rect>
+          <rect id="canvas-half-grid" width="480" height="480" fill="url(#half-grid)" pointer-events="none" style="display:none"></rect>
+          <rect id="canvas-quarter-grid" width="480" height="480" fill="url(#quarter-grid)" pointer-events="none" style="display:none"></rect>
           <g id="shape-layer"></g>
         </svg>
       </div>
-      <div class="canvas-footer"><span id="shape-count">0 objects</span><span>24 × 24 workspace</span><button id="fit-button" class="button quiet" type="button">Fit view</button></div>
+      <div class="canvas-footer">
+        <span id="shape-count">0 objects</span><span>24 × 24 workspace</span>
+        <div class="canvas-view-controls" aria-label="Canvas history and zoom controls">
+          <button id="undo-button" class="button quiet" type="button" title="Undo (Ctrl+Z)" disabled>↶</button>
+          <button id="redo-button" class="button quiet" type="button" title="Redo (Ctrl+Y)" disabled>↷</button>
+          <span class="view-control-divider"></span>
+          <button id="zoom-out-button" class="button quiet" type="button" title="Zoom out (−)">−</button>
+          <span id="zoom-label" class="zoom-label">100%</span>
+          <button id="zoom-in-button" class="button quiet" type="button" title="Zoom in (+)">+</button>
+          <button id="zoom-reset-button" class="button quiet" type="button" title="Reset zoom (0)">Reset</button>
+          <button id="fit-button" class="button quiet" type="button">Fit view</button>
+        </div>
+      </div>
     </section>
     <aside class="properties-panel panel">
       <div class="panel-heading"><span>PROPERTIES</span><small>OBJECT</small></div>
@@ -96,6 +117,30 @@
       <div class="timeline-card"><div class="timeline-heading"><strong>ANIMATION TRACKS</strong><button id="preview-button" class="button quiet" type="button">▶ Preview</button></div><div id="animation-list" class="animation-list"><p>No animated objects yet.</p></div></div><div class="tip-card"><strong>Live SVG workflow</strong><p>Each object can have its own effect and timing. Export creates a standalone animated SVG.</p></div>
     </aside>
   </main>
+  <section id="shortcuts-modal" class="live-shortcuts-modal" aria-label="Keyboard shortcuts" aria-modal="true" role="dialog">
+    <div class="live-shortcuts-dialog">
+      <div class="live-shortcuts-heading"><div><h2>Keyboard shortcuts</h2><p>Work faster in the Live Editor.</p></div><button id="shortcuts-close" class="button quiet" type="button" aria-label="Close shortcuts">×</button></div>
+      <div class="live-shortcuts-grid">
+        <div><kbd>V</kbd><span>Activate Select tool</span></div>
+        <div><kbd>Drag</kbd><span>Marquee-select objects in Select mode</span></div>
+        <div><kbd>Shift</kbd><kbd>Drag</kbd><span>Add objects to selection</span></div>
+        <div><kbd>Shift</kbd><kbd>Click</kbd><span>Add or remove one object</span></div>
+        <div><kbd>Ctrl</kbd><kbd>Z</kbd><span>Undo</span></div>
+        <div><kbd>Ctrl</kbd><kbd>Y</kbd><span>Redo</span></div>
+        <div><kbd>Ctrl</kbd><kbd>C</kbd><span>Copy selected objects</span></div>
+        <div><kbd>Ctrl</kbd><kbd>V</kbd><span>Paste copied objects</span></div>
+        <div><kbd>Ctrl</kbd><kbd>D</kbd><span>Duplicate selection</span></div>
+        <div><kbd>Delete</kbd><span>Delete selection</span></div>
+        <div><kbd>Arrow keys</kbd><span>Nudge selection by one grid unit</span></div>
+        <div><kbd>Shift</kbd><kbd>Arrow</kbd><span>Fine nudge</span></div>
+        <div><kbd>Alt</kbd><kbd>Scroll</kbd><span>Zoom around pointer</span></div>
+        <div><kbd>Space</kbd><kbd>Drag</kbd><span>Pan canvas</span></div>
+        <div><kbd>+</kbd><kbd>−</kbd><span>Zoom in or out</span></div>
+        <div><kbd>0</kbd><span>Reset zoom</span></div>
+        <div><kbd>?</kbd><span>Show this shortcuts panel</span></div>
+      </div>
+    </div>
+  </section>
   <script src="live-editor.js"></script>
 </body>
 </html>
