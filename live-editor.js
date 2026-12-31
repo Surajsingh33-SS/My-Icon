@@ -89,13 +89,15 @@
     let bounds;try{bounds=selected.getBBox()}catch{return}
     const tag=selected.tagName.toLowerCase(),geometry=readLiveGeometry(selected);
     const addHandle=(cx,cy,action,color="#10131a",visibleRadius=.32,hitRadius=.85,kind="basic")=>{
-      const hover=make("circle",{cx,cy,r:1.05*HANDLE_SCALE,fill:"#64748B","pointer-events":"none",opacity:0});
+      const hoverRadius=kind==="line"?.85:1.05;const hover=make("circle",{cx,cy,r:hoverRadius*HANDLE_SCALE,fill:"#64748B","pointer-events":"none",opacity:0});
       const visible=make("circle",{cx,cy,r:visibleRadius*HANDLE_SCALE,fill:color,stroke:"#FFFFFF","stroke-width":.1*HANDLE_SCALE,"pointer-events":"none"});
       const hit=make("circle",{cx,cy,r:hitRadius*HANDLE_SCALE,fill:"transparent",stroke:"transparent","stroke-width":.5*HANDLE_SCALE,"pointer-events":"all","data-handle-action":action,"data-handle-kind":kind});
       const cursors={"start":"grab","end":"grab","rotate-a":"grab","rotate-b":"grab","radius":"ns-resize","rx":"ew-resize","ry":"ns-resize","p0":"move","p3":"move","c1":"move","c2":"move","nw":"nwse-resize","n":"ns-resize","ne":"nesw-resize","e":"ew-resize","se":"nwse-resize","s":"ns-resize","sw":"nesw-resize","w":"ew-resize","corner-radius":"ew-resize"};
       hit.style.cursor=cursors[action]||"move";
-      hit.addEventListener("pointerenter",()=>hover.setAttribute("opacity",".75"));
-      hit.addEventListener("pointerleave",()=>hover.setAttribute("opacity","0"));
+      if(kind==="line"||kind==="curve"){
+        hit.addEventListener("pointerenter",()=>hover.setAttribute("opacity","1"));
+        hit.addEventListener("pointerleave",()=>hover.setAttribute("opacity","0"));
+      }
       selectionUI.append(hover,visible,hit);
     };
     const addGuide=(x1,y1,x2,y2)=>selectionUI.append(make("line",{x1,y1,x2,y2,stroke:"#64748B","stroke-width":.08*HANDLE_SCALE,"stroke-dasharray":".35 .25","pointer-events":"none"}));
@@ -157,7 +159,7 @@
       return;
     }
     if(geometry?.kind==="points"){
-      geometry.points.forEach((pt,index)=>addHandle(pt.x,pt.y,"point-"+index,index===0||index===geometry.points.length-1?"#818CF8":"#FBBF24",.26,.75,"path"));
+      geometry.points.forEach((pt,index)=>addHandle(pt.x,pt.y,"point-"+index,"#818CF8",.26,.75,"path"));
       return;
     }
     // Rectangle keeps its eight resize handles and rounded-corner handle.
@@ -259,8 +261,9 @@
       e.preventDefault();e.stopPropagation();
       const kind=handle.dataset.handleKind,action=handle.dataset.handleAction;
       const geometry=cloneGeometry(readLiveGeometry(selected));
+      const handleX=Number(handle.getAttribute("cx")),handleY=Number(handle.getAttribute("cy"));
       handleDrag={
-        kind,action,origin:p,geometry,
+        kind,action,origin:p,handleX,handleY,geometry,
         attrs:Object.fromEntries([...selected.attributes].map(attr=>[attr.name,attr.value])),
         box:selected.getBBox()
       };
@@ -304,23 +307,23 @@
       const n=k=>Number(a[k]||0);
       if(d.kind==="line"){
         const suffix=d.action==="start"?"1":"2";
-        selected.setAttribute("x"+suffix,n("x"+suffix)+dx);
-        selected.setAttribute("y"+suffix,n("y"+suffix)+dy);
+        selected.setAttribute("x"+suffix,p.x);
+        selected.setAttribute("y"+suffix,p.y);
       }else if(d.kind==="basic"){
         if(d.tag==="circle"||selected.tagName.toLowerCase()==="circle"){
           selected.setAttribute("r",Math.max(.2*UNIT_SCALE,Math.hypot(p.x-n("cx"),p.y-n("cy"))));
         }else if(selected.tagName.toLowerCase()==="ellipse"){
-          if(d.action==="rx")selected.setAttribute("rx",Math.max(.2*HANDLE_SCALE,Math.abs(p.x-n("cx"))));
+          if(d.action==="rx")selected.setAttribute("rx",Math.max(.2*UNIT_SCALE,Math.abs(p.x-n("cx"))));
           if(d.action==="ry")selected.setAttribute("ry",Math.max(.2*HANDLE_SCALE,Math.abs(p.y-n("cy"))));
         }else if(selected.tagName.toLowerCase()==="rect"){
-          const x=n("x"),y=n("y"),w=n("width"),h=n("height");
+          const x=n("x"),y=n("y"),w=n("width"),h=n("height"),rectDx=p.x-d.handleX,rectDy=p.y-d.handleY;
           if(d.action==="corner-radius"){
-            const rawRadius=Math.max(0,Math.min(Math.min(w,h)/2,p.x-x));const radius=Math.round(rawRadius/(.2*UNIT_SCALE))*(.2*HANDLE_SCALE);
+            const rawRadius=Math.max(0,Math.min(Math.min(w,h)/2,p.x-x));const radius=Math.round(rawRadius/(.2*UNIT_SCALE))*(.2*UNIT_SCALE);
             selected.setAttribute("rx",radius);selected.setAttribute("ry",radius);
           }else{
             let nx=x,ny=y,nw=w,nh=h;
-            if(d.action.includes("e"))nw=Math.max(.5*UNIT_SCALE,w+dx);
-            if(d.action.includes("s"))nh=Math.max(.5*HANDLE_SCALE,h+dy);
+            if(d.action.includes("e"))nw=Math.max(.5*UNIT_SCALE,w+rectDx);
+            if(d.action.includes("s"))nh=Math.max(.5*UNIT_SCALE,h+rectDy);
             if(d.action.includes("w")){nw=Math.max(.5*HANDLE_SCALE,w-dx);nx=x+(w-nw);}
             if(d.action.includes("n")){nh=Math.max(.5*HANDLE_SCALE,h-dy);ny=y+(h-nh);}
             selected.setAttribute("x",nx);selected.setAttribute("y",ny);
@@ -371,7 +374,7 @@
         }else if(g.kind==="points"){
           const index=Number(d.action.slice(6));
           if(Number.isInteger(index)&&g.points[index]){
-            g.points[index].x=Math.round((g.points[index].x+dx)/(.1*UNIT_SCALE))*(.1*HANDLE_SCALE);g.points[index].y=Math.round((g.points[index].y+dy)/(.1*UNIT_SCALE))*(.1*UNIT_SCALE);
+            g.points[index].x=Math.round(p.x/(.1*UNIT_SCALE))*(.1*UNIT_SCALE);g.points[index].y=Math.round(p.y/(.1*UNIT_SCALE))*(.1*UNIT_SCALE);
           }
         }
         updateGeometryPath(selected,g);
