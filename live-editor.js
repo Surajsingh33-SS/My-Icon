@@ -339,9 +339,16 @@
   }
   function restore(markup){layer.innerHTML=markup;shapes.length=0;[...layer.children].forEach(el=>{if(el.hasAttribute("data-shape"))shapes.push(el);});selectedShapes=[];selected=null;selectShape(null);updateCount();renderTracks();drawSelectionHandles();updateHistoryButtons();}
   function drawPointPath(points){return "M"+points.map(p=>p.x.toFixed(2)+" "+p.y.toFixed(2)).join(" L");}
+  let suppressToolClickAfterDrag=false;
   document.querySelectorAll(".tool").forEach(b=>{
-    b.addEventListener("click",()=>setTool(b.dataset.tool));
-    if(b.draggable)b.addEventListener("dragstart",e=>{e.dataTransfer.effectAllowed="copy";e.dataTransfer.setData("text/plain",b.dataset.tool);setTool(b.dataset.tool);});
+    b.addEventListener("click",e=>{
+      if(suppressToolClickAfterDrag){suppressToolClickAfterDrag=false;e.preventDefault();e.stopPropagation();return;}
+      setTool(b.dataset.tool);
+    });
+    if(b.draggable){
+      b.addEventListener("dragstart",e=>{e.dataTransfer.effectAllowed="copy";e.dataTransfer.setData("text/plain",b.dataset.tool);suppressToolClickAfterDrag=false;setTool(b.dataset.tool);});
+      b.addEventListener("dragend",()=>{setTool("none");suppressToolClickAfterDrag=true;window.setTimeout(()=>{suppressToolClickAfterDrag=false;},0);});
+    }
   });
   const canvasFrame=document.querySelector(".canvas-frame");
   canvas.addEventListener("dragover",e=>{if(e.dataTransfer.types.includes("text/plain")){e.preventDefault();e.dataTransfer.dropEffect="copy";canvasFrame.classList.add("drag-over");}});
