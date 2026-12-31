@@ -982,7 +982,7 @@
     if(selected.dataset.sequenceBaseDasharray===undefined)selected.dataset.sequenceBaseDasharray=selected.getAttribute("stroke-dasharray")||"";
     if(selected.dataset.sequenceBaseDashoffset===undefined)selected.dataset.sequenceBaseDashoffset=selected.getAttribute("stroke-dashoffset")||"";
     const actions=window.LiveIconAnimation.appendSequenceAction(readTrackData(selected,"sequenceActions")||[],type,timelineTime,duration,{easing:"ease-in-out",amount:12});
-    selected.dataset.sequenceActions=JSON.stringify(actions);const last=actions[actions.length-1];timelineDuration=Math.min(120,Math.max(timelineDuration,Math.ceil((last.startTime+last.duration)*10)/10));applySequenceTrack(selected,timelineTime);recordKeyframe(selected);syncSequenceActionControls();renderTracks();renderTimelineAt(timelineTime);renderTimeline();$("editor-status").textContent="Sequence action added";
+    selected.dataset.sequenceActions=JSON.stringify(actions);const last=actions[actions.length-1];timelineDuration=Math.min(120,Math.max(timelineDuration,Math.ceil((last.startTime+last.duration)*10)/10));applySequenceTrack(selected,timelineTime);syncSequenceActionControls();renderTracks();renderTimelineAt(timelineTime);renderTimeline();$("editor-status").textContent="Sequence action added";
   });
   $("sequence-action-clear")?.addEventListener("click",()=>{
     if(!selected||!selected.dataset.sequenceActions)return;snapshot();
@@ -991,7 +991,7 @@
     if(baseDasharray)selected.setAttribute("stroke-dasharray",baseDasharray);else selected.removeAttribute("stroke-dasharray");
     if(baseDashoffset)selected.setAttribute("stroke-dashoffset",baseDashoffset);else selected.removeAttribute("stroke-dashoffset");
     ["sequenceActions","sequenceBaseTransform","sequenceBaseFillOpacity","sequenceBaseDasharray","sequenceBaseDashoffset"].forEach(k=>delete selected.dataset[k]);
-    applyAnimation(selected);recordKeyframe(selected);syncSequenceActionControls();renderTracks();renderTimelineAt(timelineTime);$("editor-status").textContent="Sequence cleared";
+    applyAnimation(selected);syncSequenceActionControls();renderTracks();renderTimelineAt(timelineTime);$("editor-status").textContent="Sequence cleared";
   });
   $("curve-leading-speed")?.addEventListener("change",e=>{snapshot();updateHandleSpeed("leadingMultiplier",e.target.value);});
   $("curve-trailing-speed")?.addEventListener("change",e=>{snapshot();updateHandleSpeed("trailingMultiplier",e.target.value);});
