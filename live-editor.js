@@ -409,7 +409,7 @@
     $("selected-name").textContent=selectedShapes.length>1?selectedShapes.length+" objects selected · "+selected.dataset.name:selected.dataset.name;
     syncRecipeControls();$("editor-status").textContent="Unsaved changes";
   }
-  function updateCount(){$("shape-count").textContent=shapes.length+" object"+(shapes.length===1?"":"s");}
+  function updateCount(){const count=$("shape-count");if(count)count.textContent=shapes.length+" object"+(shapes.length===1?"":"s");}
   function register(el,name){el.dataset.shape="true";el.dataset.name=name||("Object "+(++sequence));shapes.push(el);}
     function polygonPoints(cx,cy,rx,ry,sides){const n=Math.max(3,Math.min(24,Math.round(Number(sides)||5)));return Array.from({length:n},(_,i)=>{const a=-Math.PI/2+i*Math.PI*2/n;return (cx+Math.cos(a)*rx).toFixed(2)+","+(cy+Math.sin(a)*ry).toFixed(2);}).join(" ");}
   function createDroppedShape(type,p){
@@ -819,8 +819,16 @@
   $("fit-button").addEventListener("click",()=>{resetView();$("editor-status").textContent="View reset";});
   $("preview-button").addEventListener("click",()=>{
     previewing=!previewing;
-    if(previewing){shapes.forEach(applyAnimation);window.LiveIconAnimation?.resumeAll();}
-    else{shapes.forEach(el=>el.style.animationPlayState="paused");window.LiveIconAnimation?.pauseAll();}
+    if(previewing){
+      shapes.forEach(el=>{
+        const recipe=readMotionRecipe(el);
+        if(recipe.steps.length)window.LiveIconAnimation?.resume(el,recipe);
+        else el.style.animationPlayState="running";
+      });
+    }else{
+      shapes.forEach(el=>el.style.animationPlayState="paused");
+      window.LiveIconAnimation?.pauseAll();
+    }
     $("preview-button").textContent=previewing?"Ⅱ Pause animations":"▶ Play animations";
   });
   $("zoom-in-button")?.addEventListener("click",()=>zoomTo(zoomLevel+.25));
