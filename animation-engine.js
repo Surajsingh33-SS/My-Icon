@@ -9,7 +9,8 @@ function evaluateCurveEndpoints(path,speed,time){
   const leading=clamp(speed.leadingMultiplier,.05,6),trailing=clamp(speed.trailingMultiplier,.05,6);
   const leadingTurns=cycleTurns(elapsed,duration,leading,speed.leadingEasing),trailingTurns=cycleTurns(elapsed,duration,trailing,speed.trailingEasing);
   const startAngle=Number(path.startAngle)+direction*TAU*leadingTurns;
-  const span=signedArcSpan(path.startAngle,path.endAngle,path.sweep)+direction*TAU*(trailingTurns-leadingTurns);
+  const initialSpan=signedArcSpan(path.startAngle,path.endAngle,path.sweep);
+  const span=initialSpan+direction*TAU*(trailingTurns-leadingTurns);
   return{kind:"curve",cx:Number(path.cx),cy:Number(path.cy),radius:Number(path.radius),startAngle,endAngle:startAngle+span,sweep:span<0?-1:1,arcSpan:span};
 }
 function evaluateDrawingProgress(path,speed,time){if(!path||path.kind!=="stroke-reveal"||!speed)return null;const start=Number(path.startTime)||0,duration=Math.max(.01,Number(speed.duration)||1),progress=(Number(time)-start)/duration;return ease(progress,speed.easing);}
