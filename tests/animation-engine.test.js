@@ -57,3 +57,59 @@ test("compiler accepts an array of steps",()=>{
   assert.equal(compiled.totalMs,2000);
   assert.equal(compiled.steps[1].startMs,1000);
 });
+
+test("disabled steps are retained in the recipe but skipped during playback compilation",()=>{
+  const recipe=normalizeRecipe({steps:[
+    {type:"spin",duration:1},
+    {type:"pulse",duration:2,enabled:false},
+    {type:"recoil",duration:.5}
+  ]});
+  assert.equal(recipe.steps.length,3);
+  const compiled=compileRecipe(recipe);
+  assert.deepEqual(compiled.steps.map(step=>step.type),["spin","recoil"]);
+  assert.deepEqual(compiled.steps.map(step=>[step.startMs,step.endMs]),[[0,1000],[1000,1500]]);
+});
+
+test("reordering preserves step settings and enabled state",()=>{
+  const source=[
+    {type:"spin",duration:1,easing:"linear"},
+    {type:"pulse",duration:2,enabled:false},
+    {type:"recoil",duration:.5,amount:22}
+  ];
+  const moved=require("../animation-engine.js").moveStep(source,2,0);
+  assert.deepEqual(moved.map(step=>step.type),["recoil","spin","pulse"]);
+  assert.equal(moved[0].amount,22);
+  assert.equal(moved[2].enabled,false);
+  assert.deepEqual(source.map(step=>step.type),["spin","pulse","recoil"]);
+});
+
+test("duplicating a step inserts an independent copy after the source",()=>{
+  const source=[{type:"alarm-ring",duration:1,easing:"ease-out",amount:30}];
+  const duplicated=require("../animation-engine.js").duplicateStep(source,0);
+  assert.equal(duplicated.length,2);
+  assert.deepEqual(duplicated[0],duplicated[1]);
+  duplicated[1].duration=2;
+  assert.equal(duplicated[0].duration,1);
+});
+
+test("invalid step reorder and duplicate indices are safe no-ops",()=>{
+  const source=[{type:"spin",duration:1}];
+  assert.deepEqual(require("../animation-engine.js").moveStep(source,-1,0),normalizeRecipe({steps:source}).steps);
+  assert.deepEqual(require("../animation-engine.js").duplicateStep(source,8),normalizeRecipe({steps:source}).steps);
+});
+
+test("one-step preview ignores the saved repeat count and runs once",()=>{
+  const api=require("../animation-engine.js");
+  let animationCalls=0,repeatCount=null;
+  const element={
+    style:{strokeDasharray:"",strokeDashoffset:""},
+    getAttribute(){return "";},
+    animate(frames,timing){animationCalls++;repeatCount=timing.iterations;return{play(){},pause(){},cancel(){}};}
+  };
+  api.previewStep(element,{repeat:"infinite",steps:[
+    {type:"pulse",duration:.5},
+    {type:"spin",duration:1,enabled:false}
+  ]},1);
+  assert.equal(animationCalls,1);
+  assert.equal(repeatCount,1);
+});
