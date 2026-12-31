@@ -29,7 +29,7 @@
   }
   // Static Editor's artboard is 24 units; Live Editor uses 480.
   // Scaling by 20 preserves the same visual handle proportions.
-  const HANDLE_SCALE=23;
+  const HANDLE_SCALE=23,UNIT_SCALE=20;
   function readLiveGeometry(el){
     try{
       const stored=JSON.parse(el.getAttribute("data-live-geometry")||"null");
@@ -39,13 +39,13 @@
     const d=el.getAttribute("d")||"",name=(el.dataset.name||"").toLowerCase();
     const values=d.match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi)?.map(Number)||[];
     let inferred=null;
-    if((name.includes("ellipse arc")||name.includes("ellipse-arc"))&&/\bA\b/i.test(d)&&values.length>=9){
+    if((name.includes("ellipse arc")||name.includes("ellipse-arc"))&&/\bA\b/i.test(d)&&values.length>=9&&(d.match(/[a-z]/gi)||[]).length===2){
       const x1=values[0],y1=values[1],x2=values[values.length-2],y2=values[values.length-1];
       inferred={kind:"ellipse-arc",cx:(x1+x2)/2,cy:(y1+y2)/2,rx:Math.abs(values[2]),ry:Math.abs(values[3]),rotation:(values[4]||0)*Math.PI/180,startAngle:x1<=x2?Math.PI:0,endAngle:x1<=x2?0:Math.PI,sweep:values[6]??1};
-    }else if(name.startsWith("curve")&&/\bA\b/i.test(d)&&values.length>=9){
+    }else if(name.startsWith("curve")&&/\bA\b/i.test(d)&&values.length>=9&&(d.match(/[a-z]/gi)||[]).length===2){
       const x1=values[0],y1=values[1],x2=values[values.length-2],y2=values[values.length-1],cx=(x1+x2)/2,cy=(y1+y2)/2;
       inferred={kind:"curve",cx,cy,radius:Math.abs(values[2]),startAngle:Math.atan2(y1-cy,x1-cx),endAngle:Math.atan2(y2-cy,x2-cx),sweep:values[6]??1};
-    }else if((name.includes("bezier")||/\bC\b/i.test(d))&&/\bC\b/i.test(d)&&values.length>=8){
+    }else if(/\bC\b/i.test(d)&&values.length>=8&&(d.match(/[a-z]/gi)||[]).length===2){
       inferred={kind:"bezier",p0:{x:values[0],y:values[1]},c1:{x:values[2],y:values[3]},c2:{x:values[4],y:values[5]},p3:{x:values[6],y:values[7]}};
     }else if(name.startsWith("path")&&/^\s*M/i.test(d)&&/\bL\b/i.test(d)&&values.length>=4&&values.length%2===0){
       const points=[];for(let i=0;i<values.length;i+=2)points.push({x:values[i],y:values[i+1]});
@@ -308,18 +308,18 @@
         selected.setAttribute("y"+suffix,n("y"+suffix)+dy);
       }else if(d.kind==="basic"){
         if(d.tag==="circle"||selected.tagName.toLowerCase()==="circle"){
-          selected.setAttribute("r",Math.max(.2*HANDLE_SCALE,Math.hypot(p.x-n("cx"),p.y-n("cy"))));
+          selected.setAttribute("r",Math.max(.2*UNIT_SCALE,Math.hypot(p.x-n("cx"),p.y-n("cy"))));
         }else if(selected.tagName.toLowerCase()==="ellipse"){
           if(d.action==="rx")selected.setAttribute("rx",Math.max(.2*HANDLE_SCALE,Math.abs(p.x-n("cx"))));
           if(d.action==="ry")selected.setAttribute("ry",Math.max(.2*HANDLE_SCALE,Math.abs(p.y-n("cy"))));
         }else if(selected.tagName.toLowerCase()==="rect"){
           const x=n("x"),y=n("y"),w=n("width"),h=n("height");
           if(d.action==="corner-radius"){
-            const rawRadius=Math.max(0,Math.min(Math.min(w,h)/2,p.x-x));const radius=Math.round(rawRadius/(.2*HANDLE_SCALE))*(.2*HANDLE_SCALE);
+            const rawRadius=Math.max(0,Math.min(Math.min(w,h)/2,p.x-x));const radius=Math.round(rawRadius/(.2*UNIT_SCALE))*(.2*HANDLE_SCALE);
             selected.setAttribute("rx",radius);selected.setAttribute("ry",radius);
           }else{
             let nx=x,ny=y,nw=w,nh=h;
-            if(d.action.includes("e"))nw=Math.max(.5*HANDLE_SCALE,w+dx);
+            if(d.action.includes("e"))nw=Math.max(.5*UNIT_SCALE,w+dx);
             if(d.action.includes("s"))nh=Math.max(.5*HANDLE_SCALE,h+dy);
             if(d.action.includes("w")){nw=Math.max(.5*HANDLE_SCALE,w-dx);nx=x+(w-nw);}
             if(d.action.includes("n")){nh=Math.max(.5*HANDLE_SCALE,h-dy);ny=y+(h-nh);}
@@ -348,7 +348,7 @@
           }
         }else if(d.action==="radius"){
           const radius=d.startRadius+(d.origin.y-p.y);
-          g.radius=Math.round(Math.max(.3*HANDLE_SCALE,Math.min(480,radius))/(.2*HANDLE_SCALE))*(.2*HANDLE_SCALE);
+          g.radius=Math.round(Math.max(.3*UNIT_SCALE,Math.min(480,radius))/(.2*HANDLE_SCALE))*(.2*HANDLE_SCALE);
         }
         updateGeometryPath(selected,g);
       }else if(d.kind==="ellipse-arc"&&g){
@@ -371,7 +371,7 @@
         }else if(g.kind==="points"){
           const index=Number(d.action.slice(6));
           if(Number.isInteger(index)&&g.points[index]){
-            g.points[index].x=Math.round((g.points[index].x+dx)/(.1*HANDLE_SCALE))*(.1*HANDLE_SCALE);g.points[index].y=Math.round((g.points[index].y+dy)/(.1*HANDLE_SCALE))*(.1*HANDLE_SCALE);
+            g.points[index].x=Math.round((g.points[index].x+dx)/(.1*UNIT_SCALE))*(.1*HANDLE_SCALE);g.points[index].y=Math.round((g.points[index].y+dy)/(.1*UNIT_SCALE))*(.1*UNIT_SCALE);
           }
         }
         updateGeometryPath(selected,g);
@@ -388,7 +388,7 @@
     if(bodyDrag&&selected===bodyDrag.shape){
       const d=bodyDrag,dx=p.x-d.origin.x,dy=p.y-d.origin.y,g=cloneGeometry(d.geometry),a=d.attrs;
       if(g){
-        if(g.kind==="curve"||g.kind==="ellipse-arc"){g.cx+=dx;g.cy+=dy;}
+        if(g.kind==="curve"){g.cx=Math.max(g.radius,Math.min(480-g.radius,Math.round((g.cx+dx)/UNIT_SCALE)*UNIT_SCALE));g.cy=Math.max(g.radius,Math.min(480-g.radius,Math.round((g.cy+dy)/UNIT_SCALE)*UNIT_SCALE));}else if(g.kind==="ellipse-arc"){g.cx+=dx;g.cy+=dy;}
         else if(g.kind==="bezier"){
           ["p0","c1","c2","p3"].forEach(k=>{g[k].x+=dx;g[k].y+=dy;});
         }else if(g.kind==="points")g.points.forEach(pt=>{pt.x+=dx;pt.y+=dy;});
