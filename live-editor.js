@@ -234,7 +234,7 @@
       const vertices=[];for(let i=0;i+1<pts.length;i+=2)vertices.push({x:pts[i],y:pts[i+1]});
       if(vertices.length>=3){
         vertices.forEach((v,i)=>addHandle(v.x,v.y,"vertex-"+i,"#10131a",.32,.9,"polygon-corner"));
-        vertices.forEach((v,i)=>{const next=vertices[(i+1)%4];addHandle((v.x+next.x)/2,(v.y+next.y)/2,"side-"+i,"#10131a",.32,.9,"polygon-side");});
+        vertices.forEach((v,i)=>{const next=vertices[(i+1)%vertices.length];addHandle((v.x+next.x)/2,(v.y+next.y)/2,"side-"+i,"#10131a",.32,.9,"polygon-side");});
       }
       return;
     }
@@ -518,7 +518,7 @@
             if(d.kind==="polygon-corner"&&Number.isInteger(index)&&vertices[index]){
               vertices[index].x+=dx;vertices[index].y+=dy;
             }else if(d.kind==="polygon-side"&&Number.isInteger(index)&&vertices[index]){
-              const next=(index+1)%4,a=vertices[index],b=vertices[next],length=Math.hypot(b.x-a.x,b.y-a.y)||1;
+              const next=(index+1)%vertices.length,a=vertices[index],b=vertices[next],length=Math.hypot(b.x-a.x,b.y-a.y)||1;
               const nx=-(b.y-a.y)/length,ny=(b.x-a.x)/length,amount=dx*nx+dy*ny;
               a.x+=nx*amount;a.y+=ny*amount;b.x+=nx*amount;b.y+=ny*amount;
             }
