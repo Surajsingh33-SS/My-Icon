@@ -4,7 +4,7 @@
   const canvas=$("icon-canvas"), layer=$("shape-layer");
   const controls={fill:$("fill-color"),stroke:$("stroke-color"),strokeWidth:$("stroke-width"),animation:$("animation"),duration:$("duration"),delay:$("delay"),intensity:$("intensity"),easing:$("easing"),repeat:$("repeat"),direction:$("direction")};
   const inspector={sides:$("polygon-sides"),width:$("shape-width"),height:$("shape-height")};
-  const shapes=[]; let tool="polygon",selected=null,drawing=null,start=null,sequence=0,previewing=true,undoStack=[],redoStack=[];
+  const shapes=[]; let tool="line",selected=null,drawing=null,start=null,sequence=0,previewing=true,undoStack=[],redoStack=[];
   const allowed=new Set(["g","path","rect","circle","ellipse","line","polyline","polygon"]);
   const make=(tag,attrs={})=>{const el=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,String(v)));return el;};
   const point=e=>{const p=canvas.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const m=canvas.getScreenCTM();return m?p.matrixTransform(m.inverse()):{x:0,y:0};};
@@ -59,7 +59,7 @@
   const canvasFrame=document.querySelector(".canvas-frame");
   canvas.addEventListener("dragover",e=>{if(e.dataTransfer.types.includes("text/plain")){e.preventDefault();e.dataTransfer.dropEffect="copy";canvasFrame.classList.add("drag-over");}});
   canvas.addEventListener("dragleave",e=>{if(!canvas.contains(e.relatedTarget))canvasFrame.classList.remove("drag-over");});
-  canvas.addEventListener("drop",e=>{e.preventDefault();canvasFrame.classList.remove("drag-over");const type=e.dataTransfer.getData("text/plain");if(["rect","circle","ellipse","polygon","line"].includes(type)){createDroppedShape(type,point(e));setTool("polygon");}});
+  canvas.addEventListener("drop",e=>{e.preventDefault();canvasFrame.classList.remove("drag-over");const type=e.dataTransfer.getData("text/plain");if(["rect","circle","ellipse","polygon","line"].includes(type)){createDroppedShape(type,point(e));setTool("line");}else if(["curve","bezier","ellipse-arc","path","cutout"].includes(type)){setTool(type);}});
   [inspector.sides,inspector.width,inspector.height].forEach(input=>input.addEventListener("change",updateGeometry));
   Object.values(controls).forEach(input=>input.addEventListener("input",()=>{syncOutputs();applyProperties();}));
   $("object-name").addEventListener("change",()=>{if(selected){selected.dataset.name=$("object-name").value.trim()||selected.dataset.name;$("selected-name").textContent=selected.dataset.name;renderTracks();}});
