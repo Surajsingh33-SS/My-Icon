@@ -143,7 +143,7 @@
   }
   function drawSelectionHandles(){
     selectionUI.replaceChildren();
-    if(!selected)return;
+    if(!selected||selected.getAttribute("data-timeline-hidden")==="true")return;
     if(selectedShapes.length>1){
       const boxes=selectedShapes.map(getShapeBounds).filter(Boolean);
       if(!boxes.length)return;
@@ -347,8 +347,8 @@
   }
   function configureElasticArc(el){
     const geometry=readLiveGeometry(el);if(!geometry||geometry.kind!=="curve")return false;
-    if(!el.dataset.motionPath)el.dataset.motionPath=JSON.stringify({kind:"circular-endpoints",cx:geometry.cx,cy:geometry.cy,radius:geometry.radius,startAngle:geometry.startAngle,endAngle:geometry.endAngle,sweep:geometry.sweep??1,startTime:timelineTime,duration:timelineDuration,direction:1});
-    if(!el.dataset.motionSpeed)el.dataset.motionSpeed=JSON.stringify({leadingMultiplier:Number($("curve-leading-speed")?.value)||1.5,trailingMultiplier:Number($("curve-trailing-speed")?.value)||.55,leadingEasing:"linear",trailingEasing:"linear"});
+    if(!el.dataset.motionPath)el.dataset.motionPath=JSON.stringify({kind:"circular-endpoints",cx:geometry.cx,cy:geometry.cy,radius:geometry.radius,startAngle:geometry.startAngle,endAngle:geometry.endAngle,sweep:geometry.sweep??1,startTime:timelineTime+Math.max(0,Number(controls.delay.value)||0),direction:1});
+    if(!el.dataset.motionSpeed)el.dataset.motionSpeed=JSON.stringify({duration:Math.max(.05,Number(controls.duration.value)||2),leadingMultiplier:Number($("curve-leading-speed")?.value)||1.5,trailingMultiplier:Number($("curve-trailing-speed")?.value)||.55,leadingEasing:"linear",trailingEasing:"linear"});
     el.dataset.animation="elastic-arc";return true;
   }
   function syncCurveMotionControls(){
@@ -437,6 +437,10 @@
           el.dataset.animation="none";controls.animation.value="none";$("editor-status").textContent="Elastic Arc works with circular curve shapes only.";
         }
         if(controls.animation.value==="draw")configureDrawingReveal(el);
+        if(el.dataset.animation==="elastic-arc"){
+          const speed=readTrackData(el,"motionSpeed")||{leadingMultiplier:1.5,trailingMultiplier:.55,leadingEasing:"linear",trailingEasing:"linear"};
+          speed.duration=Math.max(.05,Number(controls.duration.value)||2);el.dataset.motionSpeed=JSON.stringify(speed);
+        }
         applyAnimation(el);
       }
     });
