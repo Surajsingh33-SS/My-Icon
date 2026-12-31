@@ -5,7 +5,9 @@
   const controls={fill:$("fill-color"),stroke:$("stroke-color"),strokeWidth:$("stroke-width"),animation:$("animation"),duration:$("duration"),delay:$("delay"),intensity:$("intensity"),easing:$("easing"),repeat:$("repeat"),direction:$("direction")};
   const inspector={sides:$("polygon-sides"),width:$("shape-width"),height:$("shape-height"),radius:$("shape-radius"),rx:$("shape-rx"),ry:$("shape-ry"),lineLength:$("line-length"),lineAngle:$("line-angle")};
   const shapes=[]; let selectedShapes=[];
-  let timelineTime=0,timelineDuration=5,timelineTimer=null;
+  let timelineTime=0,timelineDuration=3,timelineTimer=null;
+  let timelineObjectSequence=0;
+  const timelineArchives=[];
   let tool="none",selected=null,drawing=null,start=null,sequence=0,paintIndex=0,previewing=true,undoStack=[],redoStack=[],copiedShapes=[];
   let marqueeDrag=null,panDrag=null,spaceDown=false,zoomLevel=1,viewX=0,viewY=0,lastEmptyTap=null;
   const allowed=new Set(["g","path","rect","circle","ellipse","line","polyline","polygon"]);
@@ -15,7 +17,8 @@
   const marqueeBox=make("rect",{x:0,y:0,width:0,height:0,fill:"rgba(99,102,241,.14)",stroke:"#818cf8","stroke-width":1.5,"stroke-dasharray":"7 5","pointer-events":"none"});
   marqueeLayer.append(marqueeBox);
   const selectionUI=make("g",{id:"selection-handles","pointer-events":"all"});
-  canvas.append(guides,marqueeLayer,selectionUI);
+  const timelinePreviewLayer=make("g",{id:"timeline-history-preview","pointer-events":"none"});
+  canvas.append(timelinePreviewLayer,guides,marqueeLayer,selectionUI);
   let handleDrag=null,bodyDrag=null,activeCornerIndex=null;
   const handleNames=["nw","n","ne","e","se","s","sw","w"];
   function drawGuides(){
@@ -297,10 +300,23 @@
   }
   const point=e=>{const p=canvas.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const m=canvas.getScreenCTM();return m?p.matrixTransform(m.inverse()):{x:0,y:0};};
   const topShape=node=>{let n=node;while(n&&n.parentNode!==layer)n=n.parentNode;return n&&n!==layer&&n.hasAttribute("data-shape")?n:null;};
-  const snapshot=()=>{undoStack.push(layer.innerHTML);if(undoStack.length>60)undoStack.shift();redoStack=[];updateHistoryButtons();};
+  function captureEditorSnapshot(){
+    const layerCopy=layer.cloneNode(true);
+    layerCopy.querySelectorAll("[data-timeline-hidden]").forEach(el=>el.removeAttribute("data-timeline-hidden"));
+    return {markup:layerCopy.innerHTML,archives:timelineArchives.map(record=>({id:record.id,createdAt:record.createdAt,deletedAt:record.deletedAt,element:record.element.cloneNode(true)}))};
+  }
+  const snapshot=()=>{undoStack.push(captureEditorSnapshot());if(undoStack.length>60)undoStack.shift();redoStack=[];updateHistoryButtons();};
   function updateHistoryButtons(){const undo=$("undo-button"),redo=$("redo-button");if(undo)undo.disabled=!undoStack.length;if(redo)redo.disabled=!redoStack.length;}
-  function undoAction(){if(!undoStack.length)return;redoStack.push(layer.innerHTML);restore(undoStack.pop());updateHistoryButtons();$("editor-status").textContent="Undo";}
-  function redoAction(){if(!redoStack.length)return;undoStack.push(layer.innerHTML);restore(redoStack.pop());updateHistoryButtons();$("editor-status").textContent="Redo";}
+  function undoAction(){if(!undoStack.length)return;redoStack.push(captureEditorSnapshot());restore(undoStack.pop());updateHistoryButtons();$("editor-status").textContent="Undo";}
+  function redoAction(){if(!redoStack.length)return;undoStack.push(captureEditorSnapshot());restore(redoStack.pop());updateHistoryButtons();$("editor-status").textContent="Redo";}
+  function archiveTimelineShape(el){
+    if(!el)return;
+    const id=el.dataset.timelineId||("shape-"+(++timelineObjectSequence)),createdAt=Number(el.dataset.timelineCreatedAt)||0;
+    const existing=timelineArchives.findIndex(record=>record.id===id);
+    const record={id,createdAt,deletedAt:Math.round(timelineTime*10)/10,element:el.cloneNode(true)};
+    record.element.classList.remove("selected");record.element.removeAttribute("data-timeline-hidden");
+    if(existing>=0)timelineArchives[existing]=record;else timelineArchives.push(record);
+  }
   function setTool(next){tool=next;document.querySelectorAll(".tool").forEach(b=>{const active=b.dataset.tool===tool;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});canvas.style.cursor=tool==="none"?"default":"crosshair";}
   function setValue(input,value){if(!input)return;if(input.type==="color"){if(/^#[0-9a-f]{6}$/i.test(value||""))input.value=value;}else input.value=value;}
   function syncOutputs(){$("stroke-width-value").textContent=controls.strokeWidth.value;$("duration-value").textContent=Number(controls.duration.value).toFixed(2).replace(/0+$/,"").replace(/\.$/,"")+"s";$("delay-value").textContent=Number(controls.delay.value)+"s";$("intensity-value").textContent=controls.intensity.value;}
@@ -374,14 +390,73 @@
     recordKeyframe(selected);renderTracks();$("editor-status").textContent="Unsaved changes";
   }
   function readKeyframes(el){try{const v=JSON.parse(el.getAttribute("data-keyframes")||"[]");return Array.isArray(v)?v.sort((a,b)=>a.time-b.time):[];}catch{return[];}}
-  function recordKeyframe(el){if(!el||!shapes.includes(el))return;const attrs={};[...el.attributes].forEach(a=>{if(a.name!=="data-keyframes"&&a.name!=="class")attrs[a.name]=a.value;});const fs=readKeyframes(el),frame={time:Math.round(timelineTime*10)/10,attrs},i=fs.findIndex(k=>Math.abs(k.time-timelineTime)<.001);if(i>=0)fs[i]=frame;else fs.push(frame);fs.sort((a,b)=>a.time-b.time);el.setAttribute("data-keyframes",JSON.stringify(fs));renderTimeline();}
-  function interpolateValue(a,b,t){if(a===b)return a;const re=/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi,x=a.match(re),y=b.match(re);if(!x||!y||x.length!==y.length)return t<1?a:b;let i=0;return a.replace(re,()=>String(Math.round((+x[i]+(+y[i]-+x[i])*t)*10000)/10000)+(i++,""));}
-  function renderTimelineAt(time){shapes.forEach(el=>{const fs=readKeyframes(el);if(!fs.length)return;let before=fs[0],after=fs[fs.length-1];for(const k of fs){if(k.time<=time)before=k;if(k.time>=time){after=k;break;}}if(time<=fs[0].time)before=after=fs[0];if(time>=fs[fs.length-1].time)before=after=fs[fs.length-1];const t=before===after?0:(time-before.time)/Math.max(.001,after.time-before.time),attrs={};new Set([...Object.keys(before.attrs),...Object.keys(after.attrs)]).forEach(k=>{const x=before.attrs[k],y=after.attrs[k];attrs[k]=x===undefined?y:y===undefined?x:interpolateValue(x,y,t);});Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,v));});if(selected)selectShape(selected);drawSelectionHandles();}
-  function renderTimeline(){const scrub=$("timeline-scrubber"),input=$("timeline-time-input"),duration=$("timeline-duration"),end=$("timeline-end-label"),root=$("timeline-keyframes");if(!scrub)return;scrub.max=timelineDuration;scrub.value=timelineTime;input.value=timelineTime.toFixed(1);duration.value=timelineDuration;end.textContent=timelineDuration+"s";root.replaceChildren();const fs=selected?readKeyframes(selected):[];if(!fs.length){root.textContent="Select a shape and edit it at a timestamp to create a keyframe.";return;}fs.forEach(k=>{const mark=document.createElement("button");mark.type="button";mark.className="keyframe-marker";mark.style.left=(k.time/timelineDuration*100)+"%";mark.title=k.time.toFixed(1)+"s";mark.addEventListener("click",()=>setTimelineTime(k.time));root.append(mark);});}
+  function recordKeyframe(el){
+    if(!el||!shapes.includes(el))return;
+    const attrs={};[...el.attributes].forEach(a=>{if(a.name!=="data-keyframes"&&a.name!=="class"&&a.name!=="data-timeline-hidden")attrs[a.name]=a.value;});
+    const fs=readKeyframes(el),frame={time:Math.round(timelineTime*10)/10,attrs},i=fs.findIndex(k=>Math.abs(k.time-timelineTime)<.001);
+    if(i>=0)fs[i]=frame;else fs.push(frame);fs.sort((a,b)=>a.time-b.time);el.setAttribute("data-keyframes",JSON.stringify(fs));renderTimeline();
+  }
+  function interpolateValue(a,b,t){
+    if(a===b)return a;const re=/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi,x=a.match(re),y=b.match(re);
+    if(!x||!y||x.length!==y.length)return t<1?a:b;let i=0;
+    return a.replace(re,()=>String(Math.round((+x[i]+(+y[i]-+x[i])*t)*10000)/10000)+(i++,""));
+  }
+  function interpolateAngle(a,b,t){return a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;}
+  function interpolateGeometry(a,b,t){
+    if(!validLiveGeometry(a)||!validLiveGeometry(b)||a.kind!==b.kind)return null;
+    const g=JSON.parse(JSON.stringify(a));
+    if(a.kind==="curve"||a.kind==="ellipse-arc"){
+      ["cx","cy"].forEach(k=>g[k]=a[k]+(b[k]-a[k])*t);
+      if(a.kind==="curve")g.radius=a.radius+(b.radius-a.radius)*t;
+      else{g.rx=a.rx+(b.rx-a.rx)*t;g.ry=a.ry+(b.ry-a.ry)*t;g.rotation=(a.rotation||0)+((b.rotation||0)-(a.rotation||0))*t;}
+      g.startAngle=interpolateAngle(a.startAngle,b.startAngle,t);
+      const spanA=normalizedArcDelta(a.startAngle,a.endAngle,a.sweep??1),spanB=normalizedArcDelta(b.startAngle,b.endAngle,b.sweep??1);
+      g.endAngle=g.startAngle+spanA+(spanB-spanA)*t;g.sweep=t<.5?(a.sweep??1):(b.sweep??1);
+    }else if(a.kind==="bezier"){
+      ["p0","c1","c2","p3"].forEach(k=>{g[k]={x:a[k].x+(b[k].x-a[k].x)*t,y:a[k].y+(b[k].y-a[k].y)*t};});
+    }else if(a.kind==="points"){
+      if(a.points.length!==b.points.length)return t<1?a:b;
+      g.points=a.points.map((p,i)=>({x:p.x+(b.points[i].x-p.x)*t,y:p.y+(b.points[i].y-p.y)*t}));
+    }
+    return g;
+  }
+  function applyKeyframesToElement(el,time){
+    const fs=readKeyframes(el);if(!fs.length)return;let before=fs[0],after=fs[fs.length-1];
+    for(const k of fs){if(k.time<=time)before=k;if(k.time>=time){after=k;break;}}
+    if(time<=fs[0].time)before=after=fs[0];if(time>=fs[fs.length-1].time)before=after=fs[fs.length-1];
+    const t=before===after?0:(time-before.time)/Math.max(.001,after.time-before.time);
+    const ga=(()=>{try{return JSON.parse(before.attrs["data-live-geometry"]||"null");}catch{return null;}})();
+    const gb=(()=>{try{return JSON.parse(after.attrs["data-live-geometry"]||"null");}catch{return null;}})();
+    const geometry=interpolateGeometry(ga,gb,t),attrs={};
+    new Set([...Object.keys(before.attrs),...Object.keys(after.attrs)]).forEach(k=>{
+      if(geometry&&["d","data-live-geometry"].includes(k))return;
+      const x=before.attrs[k],y=after.attrs[k];attrs[k]=x===undefined?y:y===undefined?x:interpolateValue(x,y,t);
+    });
+    Object.entries(attrs).forEach(([k,v])=>{if(v!==undefined)el.setAttribute(k,v);});if(geometry)updateGeometryPath(el,geometry);
+  }
+  function renderTimelineAt(time){
+    shapes.forEach(el=>{applyKeyframesToElement(el,time);const createdAt=Number(el.dataset.timelineCreatedAt)||0;if(time+0.001<createdAt)el.setAttribute("data-timeline-hidden","true");else el.removeAttribute("data-timeline-hidden");});
+    timelinePreviewLayer.replaceChildren();
+    timelineArchives.forEach(record=>{
+      if(shapes.some(el=>el.dataset.timelineId===record.id))return;
+      if(time+0.001<record.createdAt||time+0.001>=record.deletedAt)return;
+      const clone=record.element.cloneNode(true);clone.classList.remove("selected");clone.removeAttribute("data-timeline-hidden");clone.style.pointerEvents="none";
+      applyKeyframesToElement(clone,time);timelinePreviewLayer.append(clone);
+    });
+    if(selected)selectShape(selected);drawSelectionHandles();
+  }
+  function renderTimeline(){
+    const scrub=$("timeline-scrubber"),input=$("timeline-time-input"),duration=$("timeline-duration"),root=$("timeline-keyframes"),ruler=document.querySelector(".timeline-ruler");
+    if(!scrub)return;scrub.max=timelineDuration;scrub.value=timelineTime;input.max=timelineDuration;input.value=timelineTime.toFixed(1);duration.value=timelineDuration;
+    if(ruler){ruler.replaceChildren();for(let i=0;i<=5;i++){const value=timelineDuration*i/5,span=document.createElement("span");span.textContent=(Math.abs(value-Math.round(value))<.001?Math.round(value):Number(value.toFixed(1)))+"s";if(i===5)span.id="timeline-end-label";ruler.append(span);}}
+    root.replaceChildren();const fs=selected?readKeyframes(selected):[];
+    if(!fs.length){root.textContent="Select a shape and edit it at a timestamp to create a keyframe.";return;}
+    fs.forEach(k=>{const mark=document.createElement("button");mark.type="button";mark.className="keyframe-marker";mark.style.left=(k.time/timelineDuration*100)+"%";mark.title=k.time.toFixed(1)+"s";mark.addEventListener("click",()=>setTimelineTime(k.time));root.append(mark);});
+  }
   function setTimelineTime(value){timelineTime=Math.max(0,Math.min(timelineDuration,Math.round(Number(value)*10)/10));renderTimelineAt(timelineTime);renderTimeline();}
   function updateCount(){$("shape-count").textContent=shapes.length+" object"+(shapes.length===1?"":"s");}
   function renderTracks(){const list=$("animation-list");list.replaceChildren();const animated=shapes.filter(s=>s.dataset.animation&&s.dataset.animation!=="none");if(!animated.length){const p=document.createElement("p");p.textContent="No animated objects yet. Select an object and choose an effect.";list.append(p);return;}animated.forEach(el=>{const row=document.createElement("div");row.className="animation-track";const name=document.createElement("strong");name.textContent=el.dataset.name||el.tagName.toLowerCase();const info=document.createElement("span");info.textContent=(el.dataset.animation||"").toUpperCase()+" · "+(el.dataset.duration||2)+"s";row.append(name,info);row.addEventListener("click",()=>selectShape(el));list.append(row);});}
-  function register(el,name){el.dataset.shape="true";el.dataset.name=name||("Object "+(++sequence));shapes.push(el);}
+  function register(el,name){el.dataset.shape="true";el.dataset.name=name||("Object "+(++sequence));el.dataset.timelineId="shape-"+(++timelineObjectSequence);el.dataset.timelineCreatedAt=String(Math.round(timelineTime*10)/10);shapes.push(el);}
   function polygonPoints(cx,cy,rx,ry,sides){const n=Math.max(3,Math.min(24,Math.round(Number(sides)||5)));return Array.from({length:n},(_,i)=>{const a=-Math.PI/2+i*Math.PI*2/n;return (cx+Math.cos(a)*rx).toFixed(2)+","+(cy+Math.sin(a)*ry).toFixed(2);}).join(" ");}
   function createDroppedShape(type,p){
     const cx=Math.max(30,Math.min(450,p.x)),cy=Math.max(30,Math.min(450,p.y)),w=type==="line"?110:100,h=type==="line"?0:100;
@@ -397,7 +472,7 @@
     else if(type==="ellipse-arc"){el=make("path",common);updateGeometryPath(el,{kind:"ellipse-arc",cx,cy,rx:65,ry:38,rotation:0,startAngle:Math.PI,endAngle:0,sweep:1});}
     else if(type==="path"){el=make("path",common);updateGeometryPath(el,{kind:"points",points:[{x:cx-55,y:cy+30},{x:cx-20,y:cy-30},{x:cx+15,y:cy+25},{x:cx+55,y:cy-35}]});}
     else return;
-    snapshot();layer.append(el);register(el,type[0].toUpperCase()+type.slice(1)+" "+(++sequence));selectShape(el);updateCount();$("editor-status").textContent="Shape placed";
+    snapshot();layer.append(el);register(el,type[0].toUpperCase()+type.slice(1)+" "+(++sequence));recordKeyframe(el);selectShape(el);updateCount();renderTracks();$("editor-status").textContent="Shape placed";
   }
   function updateGeometry(){
     if(!selected||selectedShapes.length!==1)return;
@@ -433,7 +508,12 @@
     }
     recordKeyframe(selected);selectShape(selected);$("editor-status").textContent="Shape geometry updated";
   }
-  function restore(markup){layer.innerHTML=markup;shapes.length=0;[...layer.children].forEach(el=>{if(el.hasAttribute("data-shape"))shapes.push(el);});selectedShapes=[];selected=null;selectShape(null);updateCount();renderTracks();drawSelectionHandles();updateHistoryButtons();}
+  function restore(state){
+    const markup=typeof state==="string"?state:(state?.markup||"");layer.innerHTML=markup;shapes.length=0;
+    [...layer.children].forEach(el=>{if(el.hasAttribute("data-shape"))shapes.push(el);});timelineArchives.length=0;
+    if(state&&typeof state==="object"&&Array.isArray(state.archives))state.archives.forEach(record=>timelineArchives.push({...record,element:record.element.cloneNode(true)}));
+    selectedShapes=[];selected=null;selectShape(null);updateCount();renderTracks();renderTimelineAt(timelineTime);drawSelectionHandles();updateHistoryButtons();
+  }
   function drawPointPath(points){return "M"+points.map(p=>p.x.toFixed(2)+" "+p.y.toFixed(2)).join(" L");}
   let suppressToolClickAfterDrag=false;
   document.querySelectorAll(".tool").forEach(b=>{
@@ -510,8 +590,8 @@
   function deleteSelectedShapes(){
     const targets=selectedShapes.length?[...selectedShapes]:(selected?[selected]:[]);
     if(!targets.length)return;snapshot();
-    targets.forEach(el=>{const i=shapes.indexOf(el);if(i>=0)shapes.splice(i,1);el.remove();});
-    selectShape(null);updateCount();$("editor-status").textContent=targets.length>1?targets.length+" objects deleted":"Object deleted";
+    targets.forEach(el=>{archiveTimelineShape(el);const i=shapes.indexOf(el);if(i>=0)shapes.splice(i,1);el.remove();});
+    selectShape(null);updateCount();renderTracks();renderTimelineAt(timelineTime);$("editor-status").textContent=targets.length>1?targets.length+" objects deleted":"Object deleted";
   }
   function copySelectedShapes(){
     const targets=selectedShapes.length?[...selectedShapes]:(selected?[selected]:[]);
@@ -521,9 +601,9 @@
   function pasteCopiedShapes(){
     if(!copiedShapes.length)return;snapshot();
     const pasted=copiedShapes.map(source=>{
-      const clone=source.cloneNode(true);clone.classList.remove("selected");
+      const clone=source.cloneNode(true);clone.classList.remove("selected");clone.removeAttribute("data-keyframes");clone.removeAttribute("data-timeline-hidden");
       register(clone,(source.dataset.name||"Object")+" copy "+(++sequence));layer.append(clone);
-      applyTranslatedSnapshot(snapshotShape(clone),UNIT_SCALE,UNIT_SCALE);return clone;
+      applyTranslatedSnapshot(snapshotShape(clone),UNIT_SCALE,UNIT_SCALE);recordKeyframe(clone);return clone;
     });
     selectShapes(pasted,pasted[0]);updateCount();$("editor-status").textContent=pasted.length+" object"+(pasted.length===1?"":"s")+" pasted";
   }
@@ -577,8 +657,8 @@
       const accidentalShape=lastEmptyTap.shape;
       lastEmptyTap=null;
       if(accidentalShape&&accidentalShape.isConnected){
-        const index=shapes.indexOf(accidentalShape);if(index>=0)shapes.splice(index,1);
-        accidentalShape.remove();updateCount();
+        snapshot();archiveTimelineShape(accidentalShape);const index=shapes.indexOf(accidentalShape);if(index>=0)shapes.splice(index,1);
+        accidentalShape.remove();updateCount();renderTracks();renderTimelineAt(timelineTime);
       }
       e.preventDefault();beginMarquee(e,p);canvas.setPointerCapture(e.pointerId);return;
     }
@@ -775,10 +855,10 @@
   canvas.addEventListener("pointerup",finish);canvas.addEventListener("pointercancel",finish);
   ["safe-area-toggle","guidelines-toggle","grid-point-toggle"].forEach(id=>$(id).addEventListener("change",drawGuides));drawGuides();
   $("delete-button").addEventListener("click",deleteSelectedShapes);
-  $("clear-button").addEventListener("click",()=>{snapshot();shapes.splice(0).forEach(s=>s.remove());selectShape(null);updateCount();$("editor-status").textContent="Canvas cleared";});
+  $("clear-button").addEventListener("click",()=>{snapshot();shapes.splice(0).forEach(s=>{archiveTimelineShape(s);s.remove();});selectShape(null);updateCount();renderTracks();renderTimelineAt(timelineTime);$("editor-status").textContent="Canvas cleared";});
   $("fit-button").addEventListener("click",()=>{resetView();$("editor-status").textContent="View reset";});
   $("preview-button").addEventListener("click",()=>{previewing=!previewing;shapes.forEach(el=>el.style.animationPlayState=previewing?"running":"paused");$("preview-button").textContent=previewing?"Ⅱ Pause":"▶ Preview";});
-  $("timeline-scrubber").addEventListener("input",e=>setTimelineTime(e.target.value));$("timeline-time-input").addEventListener("change",e=>setTimelineTime(e.target.value));$("timeline-duration").addEventListener("change",e=>{timelineDuration=Math.max(1,Math.min(30,+e.target.value||5));setTimelineTime(timelineTime);});
+  $("timeline-scrubber").addEventListener("input",e=>setTimelineTime(e.target.value));$("timeline-time-input").addEventListener("change",e=>setTimelineTime(e.target.value));$("timeline-duration").addEventListener("change",e=>{timelineDuration=Math.max(.5,Math.min(120,+e.target.value||3));setTimelineTime(timelineTime);renderTimeline();});
   $("timeline-play").addEventListener("click",()=>{if(timelineTimer){cancelAnimationFrame(timelineTimer);timelineTimer=null;$("timeline-play").textContent="▶ Play";return;}if(timelineTime>=timelineDuration)setTimelineTime(0);let last=0;$("timeline-play").textContent="Ⅱ Pause";const tick=now=>{if(!timelineTimer)return;if(!last)last=now;timelineTime+=(now-last)/1000;last=now;if(timelineTime>timelineDuration)timelineTime=0;renderTimelineAt(timelineTime);renderTimeline();timelineTimer=requestAnimationFrame(tick);};timelineTimer=requestAnimationFrame(tick);});
   $("zoom-in-button")?.addEventListener("click",()=>zoomTo(zoomLevel+.25));
   $("zoom-out-button")?.addEventListener("click",()=>zoomTo(zoomLevel-.25));
@@ -827,7 +907,7 @@
   });
   document.addEventListener("keyup",e=>{if(e.code==="Space")spaceDown=false;});
   window.addEventListener("blur",()=>{spaceDown=false;panDrag=null;});
-  $("svg-import").addEventListener("change",async e=>{const file=e.target.files&&e.target.files[0];if(!file)return;try{const source=await file.text();if(source.length>2_000_000)throw new Error("SVG is larger than the 2 MB import limit.");const doc=new DOMParser().parseFromString(source,"image/svg+xml");if(doc.querySelector("parsererror"))throw new Error("The file is not valid SVG.");const root=doc.documentElement;if(root.localName!=="svg")throw new Error("The file does not contain an SVG root.");const clean=node=>{if(node.nodeType!==1)return null;const tag=node.localName.toLowerCase();if(!allowed.has(tag))return null;const out=make(tag);for(const attr of [...node.attributes]){const n=attr.name.toLowerCase(),v=attr.value;if(n.startsWith("on")||n==="style"&&/url\s*\(/i.test(v)||/javascript:|https?:\/\//i.test(v)&&/(href|url|src)/i.test(n))continue;if(["id","class","d","x","y","x1","x2","y1","y2","cx","cy","r","rx","ry","width","height","points","fill","fill-rule","stroke","stroke-width","stroke-linecap","stroke-linejoin","stroke-dasharray","stroke-dashoffset","opacity","transform","viewBox","preserveAspectRatio","xmlns"].includes(n)||n.startsWith("data-"))out.setAttribute(attr.name,v);}for(const child of [...node.children]){const copied=clean(child);if(copied)out.append(copied);}return out;};const imported=[...root.children].map(clean).filter(Boolean);if(!imported.length)throw new Error("No supported SVG vector elements were found.");snapshot();imported.forEach((el,i)=>{register(el,"Imported "+(i+1));layer.append(el);});updateCount();selectShape(imported[0]);$("editor-status").textContent="SVG imported";}catch(err){$("editor-status").textContent=err.message||"SVG import failed";}finally{e.target.value="";}});
-  $("export-button").addEventListener("click",()=>{const out=make("svg",{xmlns:NS,viewBox:canvas.getAttribute("viewBox")||"0 0 480 480",width:480,height:480});const style=make("style");style.textContent="@keyframes live-pulse{50%{transform:scale(1.12)}}@keyframes live-float{50%{transform:translateY(-12px)}}@keyframes live-rotate{to{transform:rotate(360deg)}}@keyframes live-bounce{0%,100%{transform:translateY(0)}45%{transform:translateY(var(--anim-distance-negative,-12px))}}@keyframes live-shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(var(--anim-distance-negative,-12px))}40%,80%{transform:translateX(var(--anim-distance,12px))}}@keyframes live-fade{0%,100%{opacity:1}50%{opacity:.12}}@keyframes live-swing{0%,100%{transform:rotate(0)}25%{transform:rotate(var(--anim-angle-negative,-12deg))}75%{transform:rotate(var(--anim-angle,12deg))}}@keyframes live-draw{to{stroke-dashoffset:0}}.anim-pulse,.anim-float,.anim-rotate,.anim-bounce,.anim-shake,.anim-swing{transform-box:fill-box;transform-origin:center}.anim-swing{transform-origin:top center}.anim-pulse{animation-name:live-pulse}.anim-float{animation-name:live-float}.anim-rotate{animation-name:live-rotate}.anim-bounce{animation-name:live-bounce}.anim-shake{animation-name:live-shake}.anim-fade{animation-name:live-fade}.anim-swing{animation-name:live-swing}.anim-draw{animation-name:live-draw}";out.append(style);shapes.forEach(s=>{const clone=s.cloneNode(true);clone.classList.remove("selected");clone.removeAttribute("data-live-geometry");if(clone.dataset.animation&&clone.dataset.animation!=="none"){const d=clone.dataset;clone.style.animationName="live-"+d.animation;clone.style.animationDuration=(d.duration||2)+"s";clone.style.animationDelay=(d.delay||0)+"s";clone.style.animationTimingFunction=d.easing||"ease-in-out";clone.style.animationIterationCount=d.repeat||"infinite";clone.style.animationDirection=d.direction||"normal";clone.style.setProperty("--anim-distance",(d.intensity||12)+"px");clone.style.setProperty("--anim-distance-negative","-"+(d.intensity||12)+"px");clone.style.setProperty("--anim-angle",(d.intensity||12)+"deg");clone.style.setProperty("--anim-angle-negative","-"+(d.intensity||12)+"deg");if(d.animation==="draw"){try{clone.style.setProperty("--draw-length",String(clone.getTotalLength()));clone.style.strokeDasharray="var(--draw-length)";clone.style.strokeDashoffset="var(--draw-length)";}catch{}}}out.append(clone);});const blob=new Blob([new XMLSerializer().serializeToString(out)],{type:"image/svg+xml"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="live-icon.svg";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$("editor-status").textContent="Animated SVG exported";});
+  $("svg-import").addEventListener("change",async e=>{const file=e.target.files&&e.target.files[0];if(!file)return;try{const source=await file.text();if(source.length>2_000_000)throw new Error("SVG is larger than the 2 MB import limit.");const doc=new DOMParser().parseFromString(source,"image/svg+xml");if(doc.querySelector("parsererror"))throw new Error("The file is not valid SVG.");const root=doc.documentElement;if(root.localName!=="svg")throw new Error("The file does not contain an SVG root.");const clean=node=>{if(node.nodeType!==1)return null;const tag=node.localName.toLowerCase();if(!allowed.has(tag))return null;const out=make(tag);for(const attr of [...node.attributes]){const n=attr.name.toLowerCase(),v=attr.value;if(n.startsWith("on")||n==="style"&&/url\s*\(/i.test(v)||/javascript:|https?:\/\//i.test(v)&&/(href|url|src)/i.test(n))continue;if(["id","class","d","x","y","x1","x2","y1","y2","cx","cy","r","rx","ry","width","height","points","fill","fill-rule","stroke","stroke-width","stroke-linecap","stroke-linejoin","stroke-dasharray","stroke-dashoffset","opacity","transform","viewBox","preserveAspectRatio","xmlns"].includes(n)||n.startsWith("data-"))out.setAttribute(attr.name,v);}for(const child of [...node.children]){const copied=clean(child);if(copied)out.append(copied);}return out;};const imported=[...root.children].map(clean).filter(Boolean);if(!imported.length)throw new Error("No supported SVG vector elements were found.");snapshot();imported.forEach((el,i)=>{register(el,"Imported "+(i+1));layer.append(el);recordKeyframe(el);});updateCount();selectShape(imported[0]);renderTracks();$("editor-status").textContent="SVG imported";}catch(err){$("editor-status").textContent=err.message||"SVG import failed";}finally{e.target.value="";}});
+  $("export-button").addEventListener("click",()=>{const out=make("svg",{xmlns:NS,viewBox:canvas.getAttribute("viewBox")||"0 0 480 480",width:480,height:480});const style=make("style");style.textContent="@keyframes live-pulse{50%{transform:scale(1.12)}}@keyframes live-float{50%{transform:translateY(-12px)}}@keyframes live-rotate{to{transform:rotate(360deg)}}@keyframes live-bounce{0%,100%{transform:translateY(0)}45%{transform:translateY(var(--anim-distance-negative,-12px))}}@keyframes live-shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(var(--anim-distance-negative,-12px))}40%,80%{transform:translateX(var(--anim-distance,12px))}}@keyframes live-fade{0%,100%{opacity:1}50%{opacity:.12}}@keyframes live-swing{0%,100%{transform:rotate(0)}25%{transform:rotate(var(--anim-angle-negative,-12deg))}75%{transform:rotate(var(--anim-angle,12deg))}}@keyframes live-draw{to{stroke-dashoffset:0}}.anim-pulse,.anim-float,.anim-rotate,.anim-bounce,.anim-shake,.anim-swing{transform-box:fill-box;transform-origin:center}.anim-swing{transform-origin:top center}.anim-pulse{animation-name:live-pulse}.anim-float{animation-name:live-float}.anim-rotate{animation-name:live-rotate}.anim-bounce{animation-name:live-bounce}.anim-shake{animation-name:live-shake}.anim-fade{animation-name:live-fade}.anim-swing{animation-name:live-swing}.anim-draw{animation-name:live-draw}";out.append(style);shapes.forEach(s=>{const clone=s.cloneNode(true);clone.classList.remove("selected");clone.removeAttribute("data-live-geometry");clone.removeAttribute("data-timeline-hidden");if(clone.dataset.animation&&clone.dataset.animation!=="none"){const d=clone.dataset;clone.style.animationName="live-"+d.animation;clone.style.animationDuration=(d.duration||2)+"s";clone.style.animationDelay=(d.delay||0)+"s";clone.style.animationTimingFunction=d.easing||"ease-in-out";clone.style.animationIterationCount=d.repeat||"infinite";clone.style.animationDirection=d.direction||"normal";clone.style.setProperty("--anim-distance",(d.intensity||12)+"px");clone.style.setProperty("--anim-distance-negative","-"+(d.intensity||12)+"px");clone.style.setProperty("--anim-angle",(d.intensity||12)+"deg");clone.style.setProperty("--anim-angle-negative","-"+(d.intensity||12)+"deg");if(d.animation==="draw"){try{clone.style.setProperty("--draw-length",String(clone.getTotalLength()));clone.style.strokeDasharray="var(--draw-length)";clone.style.strokeDashoffset="var(--draw-length)";}catch{}}}out.append(clone);});const blob=new Blob([new XMLSerializer().serializeToString(out)],{type:"image/svg+xml"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="live-icon.svg";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$("editor-status").textContent="Animated SVG exported";});
   updateCount();renderTracks();syncOutputs();setTool("none");updateViewBox();updateHistoryButtons();renderTimeline();
 })();
