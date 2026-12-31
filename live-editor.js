@@ -53,9 +53,18 @@
     if((name.includes("ellipse arc")||name.includes("ellipse-arc"))&&commands.length===2&&commands[0]==="M"&&commands[1]==="A"&&values.length===9){
       const x1=values[0],y1=values[1],x2=values[7],y2=values[8];
       inferred={kind:"ellipse-arc",cx:(x1+x2)/2,cy:(y1+y2)/2,rx:Math.abs(values[2]),ry:Math.abs(values[3]),rotation:values[4]*Math.PI/180,startAngle:x1<=x2?Math.PI:0,endAngle:x1<=x2?0:Math.PI,sweep:values[6]};
-    }else if(name.startsWith("curve")&&commands.length===2&&commands[0]==="M"&&commands[1]==="A"&&values.length===9){
-      const x1=values[0],y1=values[1],x2=values[7],y2=values[8],cx=(x1+x2)/2,cy=(y1+y2)/2;
-      inferred={kind:"curve",cx,cy,radius:Math.abs(values[2]),startAngle:Math.atan2(y1-cy,x1-cx),endAngle:Math.atan2(y2-cy,x2-cx),sweep:values[6]};
+    }else if(commands.length===2&&commands[0]==="M"&&commands[1]==="A"&&values.length===9){
+      const x1=values[0],y1=values[1],rx=Math.abs(values[2]),ry=Math.abs(values[3]),rotation=values[4],x2=values[7],y2=values[8];
+      const cx=(x1+x2)/2,cy=(y1+y2)/2;
+      const isNamedEllipseArc=name.includes("ellipse arc")||name.includes("ellipse-arc");
+      const isCircularArc=Math.abs(rx-ry)<=Math.max(.01,Math.max(rx,ry)*.002);
+      if(isNamedEllipseArc){
+        inferred={kind:"ellipse-arc",cx,cy,rx,ry,rotation:rotation*Math.PI/180,startAngle:x1<=x2?Math.PI:0,endAngle:x1<=x2?0:Math.PI,sweep:values[6]};
+      }else if(name.startsWith("curve")||isCircularArc){
+        inferred={kind:"curve",cx,cy,radius:(rx+ry)/2,startAngle:Math.atan2(y1-cy,x1-cx),endAngle:Math.atan2(y2-cy,x2-cx),sweep:values[6]};
+      }else{
+        inferred={kind:"ellipse-arc",cx,cy,rx,ry,rotation:rotation*Math.PI/180,startAngle:x1<=x2?Math.PI:0,endAngle:x1<=x2?0:Math.PI,sweep:values[6]};
+      }
     }else if(commands.length===2&&commands[0]==="M"&&commands[1]==="C"&&values.length===8){
       inferred={kind:"bezier",p0:{x:values[0],y:values[1]},c1:{x:values[2],y:values[3]},c2:{x:values[4],y:values[5]},p3:{x:values[6],y:values[7]}};
     }else if(name.startsWith("path")&&commands.length>=2&&commands.every(c=>c==="M"||c==="L"||c==="Z")&&values.length>=4&&values.length%2===0){
@@ -100,19 +109,21 @@
     let bounds;try{bounds=selected.getBBox()}catch{return}
     const tag=selected.tagName.toLowerCase(),geometry=readLiveGeometry(selected);
     const addHandle=(cx,cy,action,color="#10131a",visibleRadius=.32,hitRadius=.85,kind="basic")=>{
-      const hoverRadius=kind==="line"?.85:1.05;const hover=make("circle",{cx,cy,r:hoverRadius*HANDLE_SCALE,fill:"#64748B","pointer-events":"none",opacity:0});
-      const visible=make("circle",{cx,cy,r:visibleRadius*HANDLE_SCALE,fill:color,stroke:"#FFFFFF","stroke-width":.1*HANDLE_SCALE,"pointer-events":"none"});
-      const hit=make("circle",{cx,cy,r:hitRadius*HANDLE_SCALE,fill:"transparent",stroke:"transparent","stroke-width":.5*HANDLE_SCALE,"pointer-events":"all","data-handle-action":action,"data-handle-kind":kind});
+      const visualRadius=Math.max(visibleRadius,.4);
+      const targetRadius=Math.max(hitRadius,.95);
+      const hoverRadius=kind==="line"?1.05:1.2;const hover=make("circle",{cx,cy,r:hoverRadius*HANDLE_SCALE,fill:"#64748B","pointer-events":"none",opacity:0});
+      const visible=make("circle",{cx,cy,r:visualRadius*HANDLE_SCALE,fill:color,stroke:"#FFFFFF","stroke-width":.12*HANDLE_SCALE,"pointer-events":"none"});
+      const hit=make("circle",{cx,cy,r:targetRadius*HANDLE_SCALE,fill:"transparent",stroke:"transparent","stroke-width":.5*HANDLE_SCALE,"pointer-events":"all","data-handle-action":action,"data-handle-kind":kind});
       const cursors={"start":"grab","end":"grab","rotate-a":"grab","rotate-b":"grab","radius":"ns-resize","rx":"ew-resize","ry":"ns-resize","p0":"move","p3":"move","c1":"move","c2":"move","nw":"nwse-resize","n":"ns-resize","ne":"nesw-resize","e":"ew-resize","se":"nwse-resize","s":"ns-resize","sw":"nesw-resize","w":"ew-resize","corner-radius":"ew-resize"};
       hit.style.cursor=cursors[action]||"move";
       if(kind==="line"||kind==="curve"){
         hit.addEventListener("pointerenter",()=>{
           hover.setAttribute("opacity","1");
-          if(kind==="line")visible.setAttribute("r",.42*HANDLE_SCALE);
+          if(kind==="line")visible.setAttribute("r",.46*HANDLE_SCALE);
         });
         hit.addEventListener("pointerleave",()=>{
           hover.setAttribute("opacity","0");
-          if(kind==="line")visible.setAttribute("r",.32*HANDLE_SCALE);
+          if(kind==="line")visible.setAttribute("r",.4*HANDLE_SCALE);
         });
       }
       selectionUI.append(hover,visible,hit);
