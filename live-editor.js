@@ -5,9 +5,6 @@
   const controls={fill:$("fill-color"),stroke:$("stroke-color"),strokeWidth:$("stroke-width"),animation:$("animation"),duration:$("duration"),delay:$("delay"),intensity:$("intensity"),easing:$("easing"),repeat:$("repeat"),direction:$("direction")};
   const inspector={sides:$("polygon-sides"),width:$("shape-width"),height:$("shape-height"),radius:$("shape-radius"),rx:$("shape-rx"),ry:$("shape-ry"),lineLength:$("line-length"),lineAngle:$("line-angle")};
   const shapes=[]; let selectedShapes=[];
-  let timelineTime=0,timelineDuration=3,timelineTimer=null;
-  let timelineObjectSequence=0;
-  const timelineArchives=[];
   let tool="none",selected=null,drawing=null,start=null,sequence=0,paintIndex=0,previewing=true,undoStack=[],redoStack=[],copiedShapes=[],pendingPropertySnapshot=null;
   let marqueeDrag=null,panDrag=null,spaceDown=false,zoomLevel=1,viewX=0,viewY=0,lastEmptyTap=null;
   const allowed=new Set(["g","path","rect","circle","ellipse","line","polyline","polygon"]);
@@ -17,8 +14,7 @@
   const marqueeBox=make("rect",{x:0,y:0,width:0,height:0,fill:"rgba(99,102,241,.14)",stroke:"#818cf8","stroke-width":1.5,"stroke-dasharray":"7 5","pointer-events":"none"});
   marqueeLayer.append(marqueeBox);
   const selectionUI=make("g",{id:"selection-handles","pointer-events":"all"});
-  const timelinePreviewLayer=make("g",{id:"timeline-history-preview","pointer-events":"none"});
-  canvas.append(timelinePreviewLayer,guides,marqueeLayer,selectionUI);
+  canvas.append(guides,marqueeLayer,selectionUI);
   let handleDrag=null,bodyDrag=null,activeCornerIndex=null;
   const handleNames=["nw","n","ne","e","se","s","sw","w"];
   function drawGuides(){
@@ -141,7 +137,7 @@
   }
   function drawSelectionHandles(){
     selectionUI.replaceChildren();
-    if(!selected||selected.getAttribute("data-timeline-hidden")==="true")return;
+    if(!selected)return;
     if(selectedShapes.length>1){
       const boxes=selectedShapes.map(getShapeBounds).filter(Boolean);
       if(!boxes.length)return;
@@ -302,86 +298,17 @@
   }
   const point=e=>{const p=canvas.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const m=canvas.getScreenCTM();return m?p.matrixTransform(m.inverse()):{x:0,y:0};};
   const topShape=node=>{let n=node;while(n&&n.parentNode!==layer)n=n.parentNode;return n&&n!==layer&&n.hasAttribute("data-shape")?n:null;};
-  function captureEditorSnapshot(){
-    const layerCopy=layer.cloneNode(true);
-    layerCopy.querySelectorAll("[data-timeline-hidden]").forEach(el=>el.removeAttribute("data-timeline-hidden"));
-    return {markup:layerCopy.innerHTML,archives:timelineArchives.map(record=>({id:record.id,createdAt:record.createdAt,deletedAt:record.deletedAt,element:record.element.cloneNode(true)}))};
-  }
+  function captureEditorSnapshot(){return layer.innerHTML;}
   function commitPropertyEdit(){if(!pendingPropertySnapshot)return;undoStack.push(pendingPropertySnapshot);pendingPropertySnapshot=null;if(undoStack.length>60)undoStack.shift();redoStack=[];updateHistoryButtons();}
   function beginPropertyEdit(){if(!pendingPropertySnapshot)pendingPropertySnapshot=captureEditorSnapshot();}
   const snapshot=()=>{commitPropertyEdit();undoStack.push(captureEditorSnapshot());if(undoStack.length>60)undoStack.shift();redoStack=[];updateHistoryButtons();};
   function updateHistoryButtons(){const undo=$("undo-button"),redo=$("redo-button");if(undo)undo.disabled=!undoStack.length;if(redo)redo.disabled=!redoStack.length;}
   function undoAction(){commitPropertyEdit();if(!undoStack.length)return;redoStack.push(captureEditorSnapshot());restore(undoStack.pop());updateHistoryButtons();$("editor-status").textContent="Undo";}
   function redoAction(){commitPropertyEdit();if(!redoStack.length)return;undoStack.push(captureEditorSnapshot());restore(redoStack.pop());updateHistoryButtons();$("editor-status").textContent="Redo";}
-  function archiveTimelineShape(el){
-    if(!el)return;
-    const id=el.dataset.timelineId||("shape-"+(++timelineObjectSequence)),createdAt=Number(el.dataset.timelineCreatedAt)||0;
-    const existing=timelineArchives.findIndex(record=>record.id===id);
-    const record={id,createdAt,deletedAt:Math.round(timelineTime*10)/10,element:el.cloneNode(true)};
-    record.element.classList.remove("selected");record.element.removeAttribute("data-timeline-hidden");
-    if(existing>=0)timelineArchives[existing]=record;else timelineArchives.push(record);
-  }
   function setTool(next){tool=next;document.querySelectorAll(".tool").forEach(b=>{const active=b.dataset.tool===tool;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});canvas.style.cursor=tool==="none"?"default":"crosshair";}
   function setValue(input,value){if(!input)return;if(input.type==="color"){if(/^#[0-9a-f]{6}$/i.test(value||""))input.value=value;}else input.value=value;}
   function readTrackData(el,key){try{return JSON.parse(el?.dataset?.[key]||"null");}catch{return null;}}
-  function configureDrawingReveal(el){
-    if(!el||typeof el.getTotalLength!=="function"||el.tagName.toLowerCase()==="g")return false;
-    const createdAt=Number(el.dataset.timelineCreatedAt)||timelineTime;
-    const delay=Math.max(0,Number(el.dataset.delay)||0);
-    el.dataset.drawingPath=JSON.stringify({kind:"stroke-reveal",startTime:createdAt+delay});
-    el.dataset.drawingSpeed=JSON.stringify({duration:Math.max(.05,Number(el.dataset.duration)||2),easing:el.dataset.easing||"ease-in-out"});
-    if(el.dataset.drawingBaseFillOpacity===undefined)el.dataset.drawingBaseFillOpacity=el.getAttribute("fill-opacity")||"1";
-    return true;
-  }
-  function applyDrawingTrack(el,time){
-    if(el?.dataset?.drawingEnabled==="false")return;
-    const path=readTrackData(el,"drawingPath"),speed=readTrackData(el,"drawingSpeed");
-    if(!path||!speed||typeof el.getTotalLength!=="function")return;
-    const progress=window.LiveIconAnimation?.evaluateDrawingProgress(path,speed,time);
-    if(progress===null||progress===undefined)return;
-    let length=0;try{length=el.getTotalLength();}catch{return;}
-    if(!Number.isFinite(length)||length<=0)return;
-    el.setAttribute("stroke-dasharray",String(length));
-    el.setAttribute("stroke-dashoffset",String(length*(1-progress)));
-    const fill=el.getAttribute("fill");
-    if(fill&&fill!=="none")el.setAttribute("fill-opacity",String((Number(el.dataset.drawingBaseFillOpacity)||0)*progress));
-  }
-  function configureHandleMotion(el){
-    const geometry=readLiveGeometry(el);if(!geometry||geometry.kind!=="curve")return false;
-    if(!el.dataset.motionPath)el.dataset.motionPath=JSON.stringify({kind:"circular-endpoints",cx:geometry.cx,cy:geometry.cy,radius:geometry.radius,startAngle:geometry.startAngle,endAngle:geometry.endAngle,sweep:geometry.sweep??1,startTime:timelineTime+Math.max(0,Number(controls.delay.value)||0),direction:1});
-    if(!el.dataset.motionSpeed)el.dataset.motionSpeed=JSON.stringify({duration:Math.max(.05,Number(controls.duration.value)||2),leadingMultiplier:Number($("curve-leading-speed")?.value)||1.5,trailingMultiplier:Number($("curve-trailing-speed")?.value)||.55,leadingEasing:"linear",trailingEasing:"linear"});
-    el.dataset.motionEnabled="true";return true;
-  }
-  function syncCurveMotionControls(){
-    const card=$("curve-motion-controls");if(!card)return;
-    const geometry=selected&&selectedShapes.length===1?readLiveGeometry(selected):null,show=geometry?.kind==="curve";
-    card.hidden=!show;if(!show)return;
-    const speed=readTrackData(selected,"motionSpeed")||{},leading=$("curve-leading-speed"),trailing=$("curve-trailing-speed");
-    if(leading)leading.value=String(speed.leadingMultiplier??1.5);if(trailing)trailing.value=String(speed.trailingMultiplier??.55);
-    $("curve-leading-speed-value").textContent=Number(leading?.value||1.5).toFixed(2)+"×";
-    $("curve-trailing-speed-value").textContent=Number(trailing?.value||.55).toFixed(2)+"×";
-    const active=selected.dataset.motionEnabled==="true"&&!!selected.dataset.motionPath&&!!selected.dataset.motionSpeed;
-    if(leading)leading.disabled=!active;if(trailing)trailing.disabled=!active;
-    $("apply-elastic-arc").textContent=active?"Remove handle track":"Add handle track";
-  }
-  function applySequenceTrack(el,time){
-    const actions=readTrackData(el,"sequenceActions");if(!Array.isArray(actions)||!actions.length)return;
-    const state=window.LiveIconAnimation?.evaluateActionSequence(actions,time);if(!state)return;
-    const base=el.dataset.sequenceBaseTransform||"";let box={x:0,y:0,width:0,height:0};try{box=el.getBBox();}catch{}
-    const cx=box.x+box.width/2,cy=box.y+box.height/2;
-    const transform="translate("+fmt(state.translateX)+" "+fmt(state.translateY)+") translate("+fmt(cx)+" "+fmt(cy)+") rotate("+fmt(state.rotation)+") scale("+fmt(state.scale)+") translate("+fmt(-cx)+" "+fmt(-cy)+")";
-    el.setAttribute("transform",[base,transform].filter(Boolean).join(" "));
-    if(state.drawProgress!==null&&typeof el.getTotalLength==="function"){
-      let length=0;try{length=el.getTotalLength();}catch{}
-      if(Number.isFinite(length)&&length>0){el.setAttribute("stroke-dasharray",String(length));el.setAttribute("stroke-dashoffset",String(length*(1-state.drawProgress)));const fill=el.getAttribute("fill");if(fill&&fill!=="none")el.setAttribute("fill-opacity",String((Number(el.dataset.sequenceBaseFillOpacity)||1)*state.drawProgress));}
-    }
-  }
-  function applyMotionTracks(el,time){
-    if(el?.dataset?.motionEnabled!=="true")return;
-    const engine=window.LiveIconAnimation,path=readTrackData(el,"motionPath"),speed=readTrackData(el,"motionSpeed");
-    if(!engine||!path||!speed)return;
-    const geometry=engine.evaluateCurveEndpoints(path,speed,time);if(geometry)updateGeometryPath(el,geometry);
-  }
+  function syncOutputs(){$("stroke-width-value").textContent=controls.strokeWidth.value;$("duration-value").textContent=Number(controls.duration.value).toFixed(2).replace(/0+$/,"").replace(/\.$/,"")+"s";$("delay-value").textContent=Number(controls.delay.value)+"s";$("intensity-value").textContent=controls.intensity.value;}
   function syncOutputs(){$("stroke-width-value").textContent=controls.strokeWidth.value;$("duration-value").textContent=Number(controls.duration.value).toFixed(2).replace(/0+$/,"").replace(/\.$/,"")+"s";$("delay-value").textContent=Number(controls.delay.value)+"s";$("intensity-value").textContent=controls.intensity.value;}
   function selectShapes(elements,primary=elements[0]||null){
     selectedShapes=[...new Set(elements)].filter(el=>shapes.includes(el));
@@ -430,131 +357,61 @@
       if(selected.dataset.animation===undefined)controls.animation.value="none";
       $("object-name").value=selected.dataset.name||"";syncOutputs();
     }else $("selected-name").textContent="Shape selected";
-    syncCurveMotionControls();syncSequenceActionControls();renderTracks();renderTimeline();
+    syncRecipeControls();
   }
-  function syncSequenceActionControls(){
+  function readMotionRecipe(el){
+    const recipe=readTrackData(el,"motionRecipe");
+    if(recipe&&Array.isArray(recipe.steps))return recipe;
+    const legacy=readTrackData(el,"sequenceActions");
+    if(Array.isArray(legacy)&&legacy.length)return{version:1,repeat:"infinite",steps:legacy.map(step=>({type:step.type,duration:Number(step.duration)||1,easing:step.easing||"ease-in-out",amount:Number(step.amount)||12}))};
+    return{version:1,repeat:"infinite",steps:[]};
+  }
+  function syncRecipeControls(){
     const panel=$("sequence-action-controls"),list=$("sequence-action-list");if(!panel||!list)return;
     const show=!!selected&&selectedShapes.length===1;panel.hidden=!show;if(!show)return;
-    const actions=readTrackData(selected,"sequenceActions")||[];list.replaceChildren();
-    if(!actions.length){list.textContent="No actions added.";return;}
-    actions.forEach((action,index)=>{const row=document.createElement("div");row.className="sequence-action-item";const name=document.createElement("strong"),meta=document.createElement("span");name.textContent=(index+1)+". "+action.type[0].toUpperCase()+action.type.slice(1);meta.textContent=Number(action.duration).toFixed(1)+"s · "+Number(action.startTime).toFixed(1)+"s start";row.append(name,meta);list.append(row);});
+    const recipe=readMotionRecipe(selected),repeat=$("recipe-repeat");if(repeat)repeat.value=String(recipe.repeat||"infinite");list.replaceChildren();
+    if(!recipe.steps.length){list.textContent="No steps yet. Add an effect to build this object's motion recipe.";return;}
+    recipe.steps.forEach((step,index)=>{
+      const row=document.createElement("div"),name=document.createElement("strong"),meta=document.createElement("span"),remove=document.createElement("button");
+      row.className="sequence-action-item";name.textContent=(index+1)+". "+step.type.replace(/-/g," ").replace(/\b\w/g,c=>c.toUpperCase());meta.textContent=Number(step.duration).toFixed(1)+"s";
+      remove.type="button";remove.className="recipe-step-remove";remove.textContent="×";remove.setAttribute("aria-label","Remove "+step.type+" step");
+      remove.addEventListener("click",()=>{if(!selected||selectedShapes.length!==1)return;snapshot();const next=readMotionRecipe(selected);next.steps.splice(index,1);if(next.steps.length)selected.dataset.motionRecipe=JSON.stringify(next);else delete selected.dataset.motionRecipe;delete selected.dataset.sequenceActions;syncRecipeControls();applyAnimation(selected);$("editor-status").textContent="Animation step removed";});
+      row.append(name,meta,remove);list.append(row);
+    });
   }
   function selectShape(el){selectShapes(el?[el]:[],el);}
   function toggleShapeSelection(el){const next=selectedShapes.includes(el)?selectedShapes.filter(item=>item!==el):[...selectedShapes,el];selectShapes(next,el);return next.includes(el);}
-  function applyAnimation(el){["pulse","float","rotate","bounce","shake","fade","swing","draw"].forEach(a=>el.classList.remove("anim-"+a));const a=el.dataset.animation||"none";el.style.animation="none";if(a==="none"||a==="draw")return;el.classList.add("anim-"+a);el.style.animationName="live-"+a;el.style.animationDuration=(el.dataset.duration||2)+"s";el.style.animationDelay=(el.dataset.delay||0)+"s";el.style.animationTimingFunction=el.dataset.easing||"ease-in-out";el.style.animationIterationCount=el.dataset.repeat||"infinite";el.style.animationDirection=el.dataset.direction||"normal";el.style.animationPlayState=previewing?"running":"paused";el.style.setProperty("--anim-distance",(el.dataset.intensity||12)+"px");el.style.setProperty("--anim-distance-negative","-"+(el.dataset.intensity||12)+"px");el.style.setProperty("--anim-angle",(el.dataset.intensity||12)+"deg");el.style.setProperty("--anim-angle-negative","-"+(el.dataset.intensity||12)+"deg");if(a==="draw"){try{el.style.setProperty("--draw-length",String(el.getTotalLength()));}catch{el.style.setProperty("--draw-length","1000");}}}
+  function selectShape(el){selectShapes(el?[el]:[],el);}
+  function toggleShapeSelection(el){const next=selectedShapes.includes(el)?selectedShapes.filter(item=>item!==el):[...selectedShapes,el];selectShapes(next,el);return next.includes(el);}
+  function applyAnimation(el){
+    if(!el)return;
+    ["pulse","float","rotate","bounce","shake","fade","swing","draw"].forEach(a=>el.classList.remove("anim-"+a));
+    const recipe=readMotionRecipe(el);
+    if(recipe.steps.length){el.style.animation="none";if(previewing)window.LiveIconAnimation?.play(el,recipe);else window.LiveIconAnimation?.stop(el);return;}
+    window.LiveIconAnimation?.stop(el);
+    const a=el.dataset.animation||"none";el.style.animation="none";if(a==="none"||a==="draw")return;
+    el.classList.add("anim-"+a);el.style.animationName="live-"+a;el.style.animationDuration=(el.dataset.duration||2)+"s";el.style.animationDelay=(el.dataset.delay||0)+"s";
+    el.style.animationTimingFunction=el.dataset.easing||"ease-in-out";el.style.animationIterationCount=el.dataset.repeat||"infinite";el.style.animationDirection=el.dataset.direction||"normal";el.style.animationPlayState=previewing?"running":"paused";
+    el.style.setProperty("--anim-distance",(el.dataset.intensity||12)+"px");el.style.setProperty("--anim-distance-negative","-"+(el.dataset.intensity||12)+"px");
+    el.style.setProperty("--anim-angle",(el.dataset.intensity||12)+"deg");el.style.setProperty("--anim-angle-negative","-"+(el.dataset.intensity||12)+"deg");
+  }
   function applyProperties(changedControl){
     if(!selected)return;
-    const targets=selectedShapes.length?selectedShapes:[selected];
-    const animationControls=["animation","duration","delay","intensity","easing","repeat","direction"];
+    const targets=selectedShapes.length?selectedShapes:[selected],animationControls=["animation","duration","delay","intensity","easing","repeat","direction"];
     targets.forEach(el=>{
       const tag=el.tagName.toLowerCase();
       if(changedControl===controls.fill)el.setAttribute("fill",tag==="line"?"none":controls.fill.value);
       if(changedControl===controls.stroke)el.setAttribute("stroke",controls.stroke.value);
       if(changedControl===controls.strokeWidth)el.setAttribute("stroke-width",controls.strokeWidth.value);
-      if(animationControls.some(k=>controls[k]===changedControl)){
-        animationControls.forEach(k=>el.dataset[k]=controls[k].value);
-        if(changedControl===controls.animation)el.dataset.drawingEnabled=controls.animation.value==="draw"?"true":"false";
-        if(controls.animation.value==="draw")configureDrawingReveal(el);
-        if(el.dataset.motionEnabled==="true"&&["duration","delay"].some(k=>controls[k]===changedControl)){
-          const path=readTrackData(el,"motionPath"),speed=readTrackData(el,"motionSpeed");
-          if(path&&speed){if(controls.duration===changedControl)speed.duration=Math.max(.05,Number(controls.duration.value)||2);if(controls.delay===changedControl)path.startTime=timelineTime+Math.max(0,Number(controls.delay.value)||0);el.dataset.motionPath=JSON.stringify(path);el.dataset.motionSpeed=JSON.stringify(speed);}
-        }
-        applyAnimation(el);
-      }
+      if(animationControls.some(k=>controls[k]===changedControl)){animationControls.forEach(k=>el.dataset[k]=controls[k].value);applyAnimation(el);}
     });
     selected.dataset.name=$("object-name").value.trim()||selected.dataset.name;
     $("selected-name").textContent=selectedShapes.length>1?selectedShapes.length+" objects selected · "+selected.dataset.name:selected.dataset.name;
-    recordKeyframe(selected);syncCurveMotionControls();renderTracks();$("editor-status").textContent="Unsaved changes";
+    syncRecipeControls();$("editor-status").textContent="Unsaved changes";
   }
-  function readKeyframes(el){try{const v=JSON.parse(el.getAttribute("data-keyframes")||"[]");return Array.isArray(v)?v.sort((a,b)=>a.time-b.time):[];}catch{return[];}}
-  function recordKeyframe(el){
-    if(!el||!shapes.includes(el))return;
-    const attrs={};[...el.attributes].forEach(a=>{if(a.name!=="data-keyframes"&&a.name!=="class"&&a.name!=="data-timeline-hidden")attrs[a.name]=a.value;});
-    const fs=readKeyframes(el),frame={time:Math.round(timelineTime*10)/10,attrs},i=fs.findIndex(k=>Math.abs(k.time-timelineTime)<.001);
-    if(i>=0)fs[i]=frame;else fs.push(frame);fs.sort((a,b)=>a.time-b.time);el.setAttribute("data-keyframes",JSON.stringify(fs));renderTimeline();
-  }
-  function interpolateValue(a,b,t){
-    if(a===b)return a;const re=/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi,x=a.match(re),y=b.match(re);
-    if(!x||!y||x.length!==y.length)return t<1?a:b;let i=0;
-    return a.replace(re,()=>String(Math.round((+x[i]+(+y[i]-+x[i])*t)*10000)/10000)+(i++,""));
-  }
-  function interpolateAngle(a,b,t){return a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;}
-  function interpolateGeometry(a,b,t){
-    if(!validLiveGeometry(a)||!validLiveGeometry(b)||a.kind!==b.kind)return null;
-    const g=JSON.parse(JSON.stringify(a));
-    if(a.kind==="curve"||a.kind==="ellipse-arc"){
-      ["cx","cy"].forEach(k=>g[k]=a[k]+(b[k]-a[k])*t);
-      if(a.kind==="curve")g.radius=a.radius+(b.radius-a.radius)*t;
-      else{g.rx=a.rx+(b.rx-a.rx)*t;g.ry=a.ry+(b.ry-a.ry)*t;g.rotation=(a.rotation||0)+((b.rotation||0)-(a.rotation||0))*t;}
-      g.startAngle=interpolateAngle(a.startAngle,b.startAngle,t);
-      const spanA=normalizedArcDelta(a.startAngle,a.endAngle,a.sweep??1),spanB=normalizedArcDelta(b.startAngle,b.endAngle,b.sweep??1);
-      g.endAngle=g.startAngle+spanA+(spanB-spanA)*t;g.sweep=t<.5?(a.sweep??1):(b.sweep??1);
-    }else if(a.kind==="bezier"){
-      ["p0","c1","c2","p3"].forEach(k=>{g[k]={x:a[k].x+(b[k].x-a[k].x)*t,y:a[k].y+(b[k].y-a[k].y)*t};});
-    }else if(a.kind==="points"){
-      if(a.points.length!==b.points.length)return t<1?a:b;
-      g.points=a.points.map((p,i)=>({x:p.x+(b.points[i].x-p.x)*t,y:p.y+(b.points[i].y-p.y)*t}));
-    }
-    return g;
-  }
-  function applyKeyframesToElement(el,time){
-    const fs=readKeyframes(el);if(!fs.length)return;let before=fs[0],after=fs[fs.length-1];
-    for(const k of fs){if(k.time<=time)before=k;if(k.time>=time){after=k;break;}}
-    if(time<=fs[0].time)before=after=fs[0];if(time>=fs[fs.length-1].time)before=after=fs[fs.length-1];
-    const t=before===after?0:(time-before.time)/Math.max(.001,after.time-before.time);
-    const ga=(()=>{try{return JSON.parse(before.attrs["data-live-geometry"]||"null");}catch{return null;}})();
-    const gb=(()=>{try{return JSON.parse(after.attrs["data-live-geometry"]||"null");}catch{return null;}})();
-    const geometry=interpolateGeometry(ga,gb,t),attrs={};
-    new Set([...Object.keys(before.attrs),...Object.keys(after.attrs)]).forEach(k=>{
-      if(geometry&&["d","data-live-geometry"].includes(k))return;
-      const x=before.attrs[k],y=after.attrs[k];attrs[k]=x===undefined?y:y===undefined?x:interpolateValue(x,y,t);
-    });
-    Object.entries(attrs).forEach(([k,v])=>{if(v!==undefined)el.setAttribute(k,v);});if(geometry)updateGeometryPath(el,geometry);
-  }
-  function renderTimelineAt(time){
-    shapes.forEach(el=>{applyKeyframesToElement(el,time);applyMotionTracks(el,time);applyDrawingTrack(el,time);applySequenceTrack(el,time);const createdAt=Number(el.dataset.timelineCreatedAt)||0;if(time+0.001<createdAt)el.setAttribute("data-timeline-hidden","true");else el.removeAttribute("data-timeline-hidden");});
-    timelinePreviewLayer.replaceChildren();
-    timelineArchives.forEach(record=>{
-      if(shapes.some(el=>el.dataset.timelineId===record.id))return;
-      if(time+0.001<record.createdAt||time+0.001>=record.deletedAt)return;
-      const clone=record.element.cloneNode(true);clone.classList.remove("selected");clone.removeAttribute("data-timeline-hidden");clone.style.pointerEvents="none";
-      applyKeyframesToElement(clone,time);applyMotionTracks(clone,time);applyDrawingTrack(clone,time);applySequenceTrack(clone,time);timelinePreviewLayer.append(clone);
-    });
-    if(selected)selectShape(selected);drawSelectionHandles();
-  }
-  function renderTimeline(){
-    const scrub=$("timeline-scrubber"),input=$("timeline-time-input"),duration=$("timeline-duration"),root=$("timeline-keyframes"),ruler=document.querySelector(".timeline-ruler");
-    if(!scrub)return;scrub.max=timelineDuration;scrub.value=timelineTime;input.max=timelineDuration;input.value=timelineTime.toFixed(1);duration.value=timelineDuration;
-    if(ruler){ruler.replaceChildren();for(let i=0;i<=5;i++){const value=timelineDuration*i/5,span=document.createElement("span");span.textContent=(Math.abs(value-Math.round(value))<.001?Math.round(value):Number(value.toFixed(1)))+"s";if(i===5)span.id="timeline-end-label";ruler.append(span);}}
-    root.replaceChildren();const fs=selected?readKeyframes(selected):[];
-    if(!fs.length){root.textContent="Select a shape and edit it at a timestamp to create a keyframe.";return;}
-    fs.forEach(k=>{const mark=document.createElement("button");mark.type="button";mark.className="keyframe-marker";mark.style.left=(k.time/timelineDuration*100)+"%";mark.title=k.time.toFixed(1)+"s";mark.addEventListener("click",()=>setTimelineTime(k.time));root.append(mark);});
-  }
-  function setTimelineTime(value){timelineTime=Math.max(0,Math.min(timelineDuration,Math.round(Number(value)*10)/10));renderTimelineAt(timelineTime);renderTimeline();}
   function updateCount(){$("shape-count").textContent=shapes.length+" object"+(shapes.length===1?"":"s");}
-  function renderTracks(){
-    const list=$("animation-list");list.replaceChildren();
-    const addRow=(nameText,infoText,handler,history=false)=>{
-      const row=document.createElement("button");row.type="button";row.className="animation-track"+(history?" is-history":"");
-      row.setAttribute("aria-label",nameText+" — "+infoText);
-      const name=document.createElement("strong"),info=document.createElement("span");
-      name.textContent=nameText;info.textContent=infoText;row.append(name,info);row.addEventListener("click",handler);list.append(row);
-    };
-    shapes.forEach(el=>{
-      const count=readKeyframes(el).length,sequence=readTrackData(el,"sequenceActions")||[],animation=sequence.length?sequence.length+" ACTIONS":(el.dataset.animation&&el.dataset.animation!=="none"?el.dataset.animation.toUpperCase():"OBJECT");
-      const created=Number(el.dataset.timelineCreatedAt)||0;
-      addRow(el.dataset.name||el.tagName.toLowerCase(),animation+" · "+count+" key"+(count===1?"":"s"),()=>{selectShape(el);if(timelineTime<created)setTimelineTime(created);});
-    });
-    timelineArchives.forEach(record=>{
-      const name=record.element.dataset.name||"Deleted object",created=record.createdAt,deleted=record.deletedAt;
-      addRow(name,"HISTORY · deleted "+deleted.toFixed(1)+"s",()=>{
-        selectShape(null);const before=Math.max(created,deleted-Math.min(.1,Math.max(.01,(deleted-created)/2)));setTimelineTime(before);
-      },true);
-    });
-    if(!shapes.length&&!timelineArchives.length){const p=document.createElement("p");p.textContent="No objects yet. Add a shape to create its timeline track.";list.append(p);}
-  }
-  function register(el,name){el.dataset.shape="true";el.dataset.name=name||("Object "+(++sequence));el.dataset.timelineId="shape-"+(++timelineObjectSequence);el.dataset.timelineCreatedAt=String(Math.round(timelineTime*10)/10);shapes.push(el);}
-  function polygonPoints(cx,cy,rx,ry,sides){const n=Math.max(3,Math.min(24,Math.round(Number(sides)||5)));return Array.from({length:n},(_,i)=>{const a=-Math.PI/2+i*Math.PI*2/n;return (cx+Math.cos(a)*rx).toFixed(2)+","+(cy+Math.sin(a)*ry).toFixed(2);}).join(" ");}
+  function register(el,name){el.dataset.shape="true";el.dataset.name=name||("Object "+(++sequence));shapes.push(el);}
+    function polygonPoints(cx,cy,rx,ry,sides){const n=Math.max(3,Math.min(24,Math.round(Number(sides)||5)));return Array.from({length:n},(_,i)=>{const a=-Math.PI/2+i*Math.PI*2/n;return (cx+Math.cos(a)*rx).toFixed(2)+","+(cy+Math.sin(a)*ry).toFixed(2);}).join(" ");}
   function createDroppedShape(type,p){
     const cx=Math.max(30,Math.min(450,p.x)),cy=Math.max(30,Math.min(450,p.y)),w=type==="line"?110:100,h=type==="line"?0:100;
     const common=strokeAttrs();
@@ -569,7 +426,7 @@
     else if(type==="ellipse-arc"){el=make("path",common);updateGeometryPath(el,{kind:"ellipse-arc",cx,cy,rx:65,ry:38,rotation:0,startAngle:Math.PI,endAngle:0,sweep:1});}
     else if(type==="path"){el=make("path",common);updateGeometryPath(el,{kind:"points",points:[{x:cx-55,y:cy+30},{x:cx-20,y:cy-30},{x:cx+15,y:cy+25},{x:cx+55,y:cy-35}]});}
     else return;
-    snapshot();layer.append(el);register(el,type[0].toUpperCase()+type.slice(1)+" "+(++sequence));recordKeyframe(el);selectShape(el);updateCount();renderTracks();$("editor-status").textContent="Shape placed";
+    snapshot();layer.append(el);register(el,type[0].toUpperCase()+type.slice(1)+" "+(++sequence));selectShape(el);updateCount();$("editor-status").textContent="Shape placed";
   }
   function updateGeometry(){
     if(!selected||selectedShapes.length!==1)return;
@@ -603,13 +460,12 @@
       selected.setAttribute("x1",fmt(cx-dx));selected.setAttribute("y1",fmt(cy-dy));
       selected.setAttribute("x2",fmt(cx+dx));selected.setAttribute("y2",fmt(cy+dy));
     }
-    recordKeyframe(selected);selectShape(selected);$("editor-status").textContent="Shape geometry updated";
+    selectShape(selected);$("editor-status").textContent="Shape geometry updated";
   }
   function restore(state){
-    const markup=typeof state==="string"?state:(state?.markup||"");layer.innerHTML=markup;shapes.length=0;
-    [...layer.children].forEach(el=>{if(el.hasAttribute("data-shape"))shapes.push(el);});timelineArchives.length=0;
-    if(state&&typeof state==="object"&&Array.isArray(state.archives))state.archives.forEach(record=>timelineArchives.push({...record,element:record.element.cloneNode(true)}));
-    selectedShapes=[];selected=null;selectShape(null);updateCount();renderTracks();renderTimelineAt(timelineTime);drawSelectionHandles();updateHistoryButtons();
+    layer.innerHTML=typeof state==="string"?state:(state?.markup||"");
+    shapes.length=0;[...layer.children].forEach(el=>{if(el.hasAttribute("data-shape"))shapes.push(el);});
+    selectedShapes=[];selected=null;selectShape(null);updateCount();drawSelectionHandles();updateHistoryButtons();shapes.forEach(applyAnimation);
   }
   function drawPointPath(points){return "M"+points.map(p=>p.x.toFixed(2)+" "+p.y.toFixed(2)).join(" L");}
   let suppressToolClickAfterDrag=false;
@@ -635,12 +491,12 @@
     snapshot();
     if(setPolygonCornerAngle(selected,activeCornerIndex,value)){
       $("polygon-corner-angle").value=String(Math.round(polygonCornerAngle(polygonVertices(selected),activeCornerIndex)*10)/10);
-      recordKeyframe(selected);drawSelectionHandles();$("editor-status").textContent="Corner angle updated";
+      drawSelectionHandles();$("editor-status").textContent="Corner angle updated";
     }
   });
 
   Object.values(controls).forEach(input=>{input.addEventListener("input",()=>{beginPropertyEdit();syncOutputs();applyProperties(input);});input.addEventListener("change",commitPropertyEdit);});
-  $("object-name").addEventListener("change",()=>{if(selected){selected.dataset.name=$("object-name").value.trim()||selected.dataset.name;$("selected-name").textContent=selected.dataset.name;renderTracks();}});
+  $("object-name").addEventListener("change",()=>{if(selected){selected.dataset.name=$("object-name").value.trim()||selected.dataset.name;$("selected-name").textContent=selected.dataset.name;}});
   function getShapeBounds(el){
     try{
       const box=el.getBBox(),matrix=el.getScreenCTM(),inverse=canvas.getScreenCTM()?.inverse();
@@ -660,24 +516,11 @@
       updateGeometryPath(el,g);return;
     }
     const tag=el.tagName.toLowerCase();
-    if(tag==="line"){
-      el.setAttribute("x1",n("x1")+dx);el.setAttribute("y1",n("y1")+dy);
-      el.setAttribute("x2",n("x2")+dx);el.setAttribute("y2",n("y2")+dy);
-    }else if(tag==="circle"||tag==="ellipse"){
-      el.setAttribute("cx",n("cx")+dx);el.setAttribute("cy",n("cy")+dy);
-    }else if(tag==="rect"){
-      el.setAttribute("x",n("x")+dx);el.setAttribute("y",n("y")+dy);
-    }else if(tag==="polygon"||tag==="polyline"){
-      const nums=(a.points||"").match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi)?.map(Number)||[],shifted=[];
-      for(let i=0;i+1<nums.length;i+=2)shifted.push((nums[i]+dx)+","+(nums[i+1]+dy));
-      el.setAttribute("points",shifted.join(" "));
-    }else{
-      const sequence=readTrackData(el,"sequenceActions"),hasSequence=Array.isArray(sequence)&&sequence.length>0;
-      const baseTransform=hasSequence?(el.dataset.sequenceBaseTransform||""):(a.transform||"");
-      const movedTransform=("translate("+dx+" "+dy+") "+baseTransform).trim();
-      if(hasSequence){el.dataset.sequenceBaseTransform=movedTransform;el.setAttribute("transform",movedTransform);applySequenceTrack(el,timelineTime);}
-      else el.setAttribute("transform",movedTransform);
-    }
+    if(tag==="line"){el.setAttribute("x1",n("x1")+dx);el.setAttribute("y1",n("y1")+dy);el.setAttribute("x2",n("x2")+dx);el.setAttribute("y2",n("y2")+dy);}
+    else if(tag==="circle"||tag==="ellipse"){el.setAttribute("cx",n("cx")+dx);el.setAttribute("cy",n("cy")+dy);}
+    else if(tag==="rect"){el.setAttribute("x",n("x")+dx);el.setAttribute("y",n("y")+dy);}
+    else if(tag==="polygon"||tag==="polyline"){const nums=(a.points||"").match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi)?.map(Number)||[],shifted=[];for(let i=0;i+1<nums.length;i+=2)shifted.push((nums[i]+dx)+","+(nums[i+1]+dy));el.setAttribute("points",shifted.join(" "));}
+    else el.setAttribute("transform",("translate("+dx+" "+dy+") "+(a.transform||"")).trim());
   }
   function updateMarquee(p){
     if(!marqueeDrag)return;
@@ -689,10 +532,9 @@
     selectShapes(next,next[0]||null);
   }
   function deleteSelectedShapes(){
-    const targets=selectedShapes.length?[...selectedShapes]:(selected?[selected]:[]);
-    if(!targets.length)return;snapshot();
-    targets.forEach(el=>{archiveTimelineShape(el);const i=shapes.indexOf(el);if(i>=0)shapes.splice(i,1);el.remove();});
-    selectShape(null);updateCount();renderTracks();renderTimelineAt(timelineTime);$("editor-status").textContent=targets.length>1?targets.length+" objects deleted":"Object deleted";
+    const targets=selectedShapes.length?[...selectedShapes]:(selected?[selected]:[]);if(!targets.length)return;snapshot();
+    targets.forEach(el=>{window.LiveIconAnimation?.stop(el);const i=shapes.indexOf(el);if(i>=0)shapes.splice(i,1);el.remove();});
+    selectShape(null);updateCount();$("editor-status").textContent=targets.length>1?targets.length+" objects deleted":"Object deleted";
   }
   function copySelectedShapes(){
     const targets=selectedShapes.length?[...selectedShapes]:(selected?[selected]:[]);
@@ -701,22 +543,14 @@
   }
   function pasteCopiedShapes(){
     if(!copiedShapes.length)return;snapshot();
-    const pasted=copiedShapes.map(source=>{
-      const clone=source.cloneNode(true);clone.classList.remove("selected");clone.removeAttribute("data-keyframes");clone.removeAttribute("data-timeline-hidden");
-      const drawingPath=readTrackData(clone,"drawingPath"),motionPath=readTrackData(clone,"motionPath");
-      if(drawingPath){drawingPath.startTime=timelineTime+(Number(clone.dataset.delay)||0);clone.dataset.drawingPath=JSON.stringify(drawingPath);}
-      if(motionPath){motionPath.startTime=timelineTime+(Number(clone.dataset.delay)||0);clone.dataset.motionPath=JSON.stringify(motionPath);}
-      const sequenceActions=readTrackData(clone,"sequenceActions");if(sequenceActions?.length){const shift=timelineTime-Number(sequenceActions[0].startTime||0);sequenceActions.forEach(action=>action.startTime=Number(action.startTime||0)+shift);clone.dataset.sequenceActions=JSON.stringify(sequenceActions);}
-      register(clone,(source.dataset.name||"Object")+" copy "+(++sequence));layer.append(clone);
-      applyTranslatedSnapshot(snapshotShape(clone),UNIT_SCALE,UNIT_SCALE);recordKeyframe(clone);return clone;
-    });
+    const pasted=copiedShapes.map(source=>{const clone=source.cloneNode(true);clone.classList.remove("selected");register(clone,(source.dataset.name||"Object")+" copy "+(++sequence));layer.append(clone);applyTranslatedSnapshot(snapshotShape(clone),UNIT_SCALE,UNIT_SCALE);applyAnimation(clone);return clone;});
     selectShapes(pasted,pasted[0]);updateCount();$("editor-status").textContent=pasted.length+" object"+(pasted.length===1?"":"s")+" pasted";
   }
   function duplicateSelectedShapes(){copySelectedShapes();pasteCopiedShapes();}
   function nudgeSelectedShapes(dx,dy){
     const targets=selectedShapes.length?[...selectedShapes]:(selected?[selected]:[]);
     if(!targets.length)return;snapshot();targets.forEach(el=>applyTranslatedSnapshot(snapshotShape(el),dx,dy));
-    targets.forEach(recordKeyframe);drawSelectionHandles();$("editor-status").textContent="Selection moved";
+    drawSelectionHandles();$("editor-status").textContent="Selection moved";
   }
   function updateViewBox(){
     const size=480/zoomLevel,maxOffset=480-size;
@@ -762,8 +596,8 @@
       const accidentalShape=lastEmptyTap.shape;
       lastEmptyTap=null;
       if(accidentalShape&&accidentalShape.isConnected){
-        snapshot();archiveTimelineShape(accidentalShape);const index=shapes.indexOf(accidentalShape);if(index>=0)shapes.splice(index,1);
-        accidentalShape.remove();updateCount();renderTracks();renderTimelineAt(timelineTime);
+        snapshot();window.LiveIconAnimation?.stop(accidentalShape);const index=shapes.indexOf(accidentalShape);if(index>=0)shapes.splice(index,1);
+        accidentalShape.remove();updateCount();
       }
       e.preventDefault();beginMarquee(e,p);canvas.setPointerCapture(e.pointerId);return;
     }
@@ -941,11 +775,11 @@
         if(angleField){angleField.hidden=false;angleField.value=String(Math.round(polygonCornerAngle(polygonVertices(selected),activeCornerIndex)*10)/10);}
         $("editor-status").textContent="Corner selected";
       }else if(completed.didMove){
-        recordKeyframe(selected);drawSelectionHandles();$("editor-status").textContent="Shape edited";
+        drawSelectionHandles();$("editor-status").textContent="Shape edited";
       }
       return;
     }
-    if(bodyDrag){bodyDrag=null;selectedShapes.forEach(recordKeyframe);drawSelectionHandles();$("editor-status").textContent=selectedShapes.length>1?selectedShapes.length+" objects moved":"Shape moved";return;}
+    if(bodyDrag){bodyDrag=null;drawSelectionHandles();$("editor-status").textContent=selectedShapes.length>1?selectedShapes.length+" objects moved":"Shape moved";return;}
     if(!drawing)return;
     const el=drawing;drawing=null;start=null;
     if(el._liveGeometry)writeLiveGeometry(el,el._liveGeometry);
@@ -955,51 +789,40 @@
     if(box.width<2&&box.height<2){el.remove();setTool("none");return;}
     register(el,tool==="bezier"?"Bezier Curve "+(++sequence):tool==="ellipse-arc"?"Ellipse Arc "+(++sequence):tool[0].toUpperCase()+tool.slice(1)+" "+(++sequence));
     lastEmptyTap={time:performance.now(),clientX:lastPointerClientX,clientY:lastPointerClientY,shape:el};
-    selectShape(el);recordKeyframe(el);updateCount();setTool("none");$("editor-status").textContent="Unsaved changes";
+    selectShape(el);updateCount();setTool("none");$("editor-status").textContent="Unsaved changes";
   }
   canvas.addEventListener("pointerup",finish);canvas.addEventListener("pointercancel",finish);
   ["safe-area-toggle","guidelines-toggle","grid-point-toggle"].forEach(id=>$(id).addEventListener("change",drawGuides));drawGuides();
   $("delete-button").addEventListener("click",deleteSelectedShapes);
-  $("apply-elastic-arc")?.addEventListener("click",()=>{
-    if(!selected||selectedShapes.length!==1)return;snapshot();
-    if(selected.dataset.motionEnabled==="true"){delete selected.dataset.motionEnabled;delete selected.dataset.motionPath;delete selected.dataset.motionSpeed;syncCurveMotionControls();renderTracks();renderTimelineAt(timelineTime);$("editor-status").textContent="Handle track removed";return;}
-    if(!configureHandleMotion(selected))return;
-    recordKeyframe(selected);applyMotionTracks(selected,timelineTime);syncCurveMotionControls();renderTracks();$("editor-status").textContent="Handle track added";
-  });
-  function updateHandleSpeed(which,value){
-    if(!selected||selectedShapes.length!==1||readLiveGeometry(selected)?.kind!=="curve")return;
-    if(selected.dataset.motionEnabled!=="true"&&!configureHandleMotion(selected))return;
-    const speed=readTrackData(selected,"motionSpeed")||{duration:Math.max(.05,Number(controls.duration.value)||2),leadingMultiplier:1.5,trailingMultiplier:.55,leadingEasing:"linear",trailingEasing:"linear"};
-    speed[which]=Math.max(.05,Math.min(6,Number(value)||.05));selected.dataset.motionSpeed=JSON.stringify(speed);
-    recordKeyframe(selected);renderTimelineAt(timelineTime);syncCurveMotionControls();$("editor-status").textContent="Handle speed updated";
-  }
   $("sequence-action-add")?.addEventListener("click",()=>{
     if(!selected||selectedShapes.length!==1)return;
-    const type=$("sequence-action-type").value,duration=Number($("sequence-action-duration").value)||1;
-    if(type==="draw"&&typeof selected.getTotalLength!=="function"){$("editor-status").textContent="Draw on is unavailable for this object";return;}
-    snapshot();if(selected.dataset.sequenceBaseTransform===undefined)selected.dataset.sequenceBaseTransform=selected.getAttribute("transform")||"";
-    if(selected.dataset.sequenceBaseFillOpacity===undefined)selected.dataset.sequenceBaseFillOpacity=selected.getAttribute("fill-opacity")||"1";
-    if(selected.dataset.sequenceBaseDasharray===undefined)selected.dataset.sequenceBaseDasharray=selected.getAttribute("stroke-dasharray")||"";
-    if(selected.dataset.sequenceBaseDashoffset===undefined)selected.dataset.sequenceBaseDashoffset=selected.getAttribute("stroke-dashoffset")||"";
-    const actions=window.LiveIconAnimation.appendSequenceAction(readTrackData(selected,"sequenceActions")||[],type,timelineTime,duration,{easing:"ease-in-out",amount:12});
-    selected.dataset.sequenceActions=JSON.stringify(actions);const last=actions[actions.length-1];timelineDuration=Math.min(120,Math.max(timelineDuration,Math.ceil((last.startTime+last.duration)*10)/10));applySequenceTrack(selected,timelineTime);syncSequenceActionControls();renderTracks();renderTimelineAt(timelineTime);renderTimeline();$("editor-status").textContent="Sequence action added";
+    const type=$("sequence-action-type").value,duration=Math.max(.05,Math.min(60,Number($("sequence-action-duration").value)||1));
+    snapshot();const recipe=readMotionRecipe(selected);
+    recipe.steps=window.LiveIconAnimation.appendStep(recipe.steps,type,duration,{easing:"ease-in-out",amount:12});
+    recipe.repeat=$("recipe-repeat")?.value||recipe.repeat||"infinite";
+    selected.dataset.motionRecipe=JSON.stringify(recipe);delete selected.dataset.sequenceActions;syncRecipeControls();applyAnimation(selected);$("editor-status").textContent="Animation step added";
   });
   $("sequence-action-clear")?.addEventListener("click",()=>{
-    if(!selected||!selected.dataset.sequenceActions)return;snapshot();
-    const base=selected.dataset.sequenceBaseTransform||"";if(base)selected.setAttribute("transform",base);else selected.removeAttribute("transform");
-    const baseDasharray=selected.dataset.sequenceBaseDasharray||"",baseDashoffset=selected.dataset.sequenceBaseDashoffset||"";
-    if(baseDasharray)selected.setAttribute("stroke-dasharray",baseDasharray);else selected.removeAttribute("stroke-dasharray");
-    if(baseDashoffset)selected.setAttribute("stroke-dashoffset",baseDashoffset);else selected.removeAttribute("stroke-dashoffset");
-    ["sequenceActions","sequenceBaseTransform","sequenceBaseFillOpacity","sequenceBaseDasharray","sequenceBaseDashoffset"].forEach(k=>delete selected.dataset[k]);
-    applyAnimation(selected);syncSequenceActionControls();renderTracks();renderTimelineAt(timelineTime);$("editor-status").textContent="Sequence cleared";
+    if(!selected||(!selected.dataset.motionRecipe&&!selected.dataset.sequenceActions))return;
+    snapshot();window.LiveIconAnimation?.stop(selected);delete selected.dataset.motionRecipe;delete selected.dataset.sequenceActions;
+    syncRecipeControls();applyAnimation(selected);$("editor-status").textContent="Motion recipe cleared";
   });
-  $("curve-leading-speed")?.addEventListener("change",e=>{snapshot();updateHandleSpeed("leadingMultiplier",e.target.value);});
-  $("curve-trailing-speed")?.addEventListener("change",e=>{snapshot();updateHandleSpeed("trailingMultiplier",e.target.value);});
-  $("clear-button").addEventListener("click",()=>{snapshot();shapes.splice(0).forEach(s=>{archiveTimelineShape(s);s.remove();});selectShape(null);updateCount();renderTracks();renderTimelineAt(timelineTime);$("editor-status").textContent="Canvas cleared";});
+  $("recipe-repeat")?.addEventListener("change",e=>{
+    if(!selected||selectedShapes.length!==1)return;const recipe=readMotionRecipe(selected);if(!recipe.steps.length)return;
+    snapshot();recipe.repeat=e.target.value;selected.dataset.motionRecipe=JSON.stringify(recipe);delete selected.dataset.sequenceActions;
+    applyAnimation(selected);$("editor-status").textContent="Recipe repeat updated";
+  });
+  $("clear-button").addEventListener("click",()=>{
+    if(!shapes.length)return;snapshot();shapes.splice(0).forEach(el=>{window.LiveIconAnimation?.stop(el);el.remove();});
+    selectShape(null);updateCount();$("editor-status").textContent="Canvas cleared";
+  });
   $("fit-button").addEventListener("click",()=>{resetView();$("editor-status").textContent="View reset";});
-  $("preview-button").addEventListener("click",()=>{previewing=!previewing;shapes.forEach(el=>el.style.animationPlayState=previewing?"running":"paused");$("preview-button").textContent=previewing?"Ⅱ Pause":"▶ Preview";});
-  $("timeline-scrubber").addEventListener("input",e=>setTimelineTime(e.target.value));$("timeline-time-input").addEventListener("change",e=>setTimelineTime(e.target.value));$("timeline-duration").addEventListener("change",e=>{timelineDuration=Math.max(.5,Math.min(120,+e.target.value||3));setTimelineTime(timelineTime);renderTimeline();});
-  $("timeline-play").addEventListener("click",()=>{if(timelineTimer){cancelAnimationFrame(timelineTimer);timelineTimer=null;$("timeline-play").textContent="▶ Play";return;}if(timelineTime>=timelineDuration)setTimelineTime(0);let last=0;$("timeline-play").textContent="Ⅱ Pause";const tick=now=>{if(!timelineTimer)return;if(!last)last=now;timelineTime+=(now-last)/1000;last=now;if(timelineTime>timelineDuration)timelineTime=0;renderTimelineAt(timelineTime);renderTimeline();timelineTimer=requestAnimationFrame(tick);};timelineTimer=requestAnimationFrame(tick);});
+  $("preview-button").addEventListener("click",()=>{
+    previewing=!previewing;
+    if(previewing){shapes.forEach(applyAnimation);window.LiveIconAnimation?.resumeAll();}
+    else{shapes.forEach(el=>el.style.animationPlayState="paused");window.LiveIconAnimation?.pauseAll();}
+    $("preview-button").textContent=previewing?"Ⅱ Pause animations":"▶ Play animations";
+  });
   $("zoom-in-button")?.addEventListener("click",()=>zoomTo(zoomLevel+.25));
   $("zoom-out-button")?.addEventListener("click",()=>zoomTo(zoomLevel-.25));
   $("zoom-reset-button")?.addEventListener("click",resetView);
@@ -1047,7 +870,7 @@
   });
   document.addEventListener("keyup",e=>{if(e.code==="Space")spaceDown=false;});
   window.addEventListener("blur",()=>{spaceDown=false;panDrag=null;});
-  $("svg-import").addEventListener("change",async e=>{const file=e.target.files&&e.target.files[0];if(!file)return;try{const source=await file.text();if(source.length>2_000_000)throw new Error("SVG is larger than the 2 MB import limit.");const doc=new DOMParser().parseFromString(source,"image/svg+xml");if(doc.querySelector("parsererror"))throw new Error("The file is not valid SVG.");const root=doc.documentElement;if(root.localName!=="svg")throw new Error("The file does not contain an SVG root.");const clean=node=>{if(node.nodeType!==1)return null;const tag=node.localName.toLowerCase();if(!allowed.has(tag))return null;const out=make(tag);for(const attr of [...node.attributes]){const n=attr.name.toLowerCase(),v=attr.value;if(n.startsWith("on")||n==="style"&&/url\s*\(/i.test(v)||/javascript:|https?:\/\//i.test(v)&&/(href|url|src)/i.test(n))continue;if(["id","class","d","x","y","x1","x2","y1","y2","cx","cy","r","rx","ry","width","height","points","fill","fill-rule","stroke","stroke-width","stroke-linecap","stroke-linejoin","stroke-dasharray","stroke-dashoffset","opacity","transform","viewBox","preserveAspectRatio","xmlns"].includes(n)||n.startsWith("data-"))out.setAttribute(attr.name,v);}for(const child of [...node.children]){const copied=clean(child);if(copied)out.append(copied);}return out;};const imported=[...root.children].map(clean).filter(Boolean);if(!imported.length)throw new Error("No supported SVG vector elements were found.");snapshot();imported.forEach((el,i)=>{register(el,"Imported "+(i+1));layer.append(el);recordKeyframe(el);});updateCount();selectShape(imported[0]);renderTracks();$("editor-status").textContent="SVG imported";}catch(err){$("editor-status").textContent=err.message||"SVG import failed";}finally{e.target.value="";}});
-  $("export-button").addEventListener("click",()=>{const out=make("svg",{xmlns:NS,viewBox:canvas.getAttribute("viewBox")||"0 0 480 480",width:480,height:480});const style=make("style");style.textContent="@keyframes live-pulse{50%{transform:scale(1.12)}}@keyframes live-float{50%{transform:translateY(-12px)}}@keyframes live-rotate{to{transform:rotate(360deg)}}@keyframes live-bounce{0%,100%{transform:translateY(0)}45%{transform:translateY(var(--anim-distance-negative,-12px))}}@keyframes live-shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(var(--anim-distance-negative,-12px))}40%,80%{transform:translateX(var(--anim-distance,12px))}}@keyframes live-fade{0%,100%{opacity:1}50%{opacity:.12}}@keyframes live-swing{0%,100%{transform:rotate(0)}25%{transform:rotate(var(--anim-angle-negative,-12deg))}75%{transform:rotate(var(--anim-angle,12deg))}}@keyframes live-draw{to{stroke-dashoffset:0}}.anim-pulse,.anim-float,.anim-rotate,.anim-bounce,.anim-shake,.anim-swing{transform-box:fill-box;transform-origin:center}.anim-swing{transform-origin:top center}.anim-pulse{animation-name:live-pulse}.anim-float{animation-name:live-float}.anim-rotate{animation-name:live-rotate}.anim-bounce{animation-name:live-bounce}.anim-shake{animation-name:live-shake}.anim-fade{animation-name:live-fade}.anim-swing{animation-name:live-swing}.anim-draw{animation-name:live-draw}";out.append(style);shapes.forEach(s=>{const clone=s.cloneNode(true);clone.classList.remove("selected");clone.removeAttribute("data-live-geometry");clone.removeAttribute("data-timeline-hidden");if(clone.dataset.animation&&clone.dataset.animation!=="none"){const d=clone.dataset;clone.style.animationName="live-"+d.animation;clone.style.animationDuration=(d.duration||2)+"s";clone.style.animationDelay=(d.delay||0)+"s";clone.style.animationTimingFunction=d.easing||"ease-in-out";clone.style.animationIterationCount=d.repeat||"infinite";clone.style.animationDirection=d.direction||"normal";clone.style.setProperty("--anim-distance",(d.intensity||12)+"px");clone.style.setProperty("--anim-distance-negative","-"+(d.intensity||12)+"px");clone.style.setProperty("--anim-angle",(d.intensity||12)+"deg");clone.style.setProperty("--anim-angle-negative","-"+(d.intensity||12)+"deg");if(d.animation==="draw"){try{clone.style.setProperty("--draw-length",String(clone.getTotalLength()));clone.style.strokeDasharray="var(--draw-length)";clone.style.strokeDashoffset="var(--draw-length)";}catch{}}}const sequenceActions=(()=>{try{return JSON.parse(clone.dataset.sequenceActions||"[]");}catch{return[];}})();clone.removeAttribute("data-sequence-actions");clone.removeAttribute("data-sequence-base-transform");clone.removeAttribute("data-sequence-base-fill-opacity");clone.removeAttribute("data-sequence-base-dasharray");clone.removeAttribute("data-sequence-base-dashoffset");sequenceActions.forEach(action=>{const begin=Math.max(0,Number(action.startTime)||0)+"s",dur=Math.max(.05,Number(action.duration)||1)+"s";let animation=null;if(action.type==="draw"){let length=0;try{length=clone.getTotalLength();}catch{}if(length>0){clone.setAttribute("stroke-dasharray",String(length));clone.setAttribute("stroke-dashoffset",String(length));animation=make("animate",{attributeName:"stroke-dashoffset",from:length,to:0,begin,dur,fill:"freeze"});}}else if(action.type==="spin"){let box={x:0,y:0,width:0,height:0};try{box=clone.getBBox();}catch{}animation=make("animateTransform",{attributeName:"transform",type:"rotate",from:"0 "+(box.x+box.width/2)+" "+(box.y+box.height/2),to:"360 "+(box.x+box.width/2)+" "+(box.y+box.height/2),begin,dur,fill:"freeze",additive:"sum"});}else if(action.type==="recoil"){const amount=Math.max(0,Math.min(100,Number(action.amount)||12));animation=make("animateTransform",{attributeName:"transform",type:"translate",values:"0 0;"+amount+" "+(-amount*.25)+";0 0",keyTimes:"0;.5;1",begin,dur,fill:"remove",additive:"sum"});}else if(action.type==="pulse"){animation=make("animateTransform",{attributeName:"transform",type:"scale",values:"1;1.12;1",keyTimes:"0;.5;1",begin,dur,fill:"remove",additive:"sum"});}else if(action.type==="alarm-ring"){const amount=Math.max(0,Math.min(100,Number(action.amount)||12));let box={x:0,y:0,width:0,height:0};try{box=clone.getBBox();}catch{}const cx=box.x+box.width/2,cy=box.y+box.height/2;animation=make("animateTransform",{attributeName:"transform",type:"rotate",values:"0 "+cx+" "+cy+";"+(amount*.45)+" "+cx+" "+cy+";"+(amount*-.45)+" "+cx+" "+cy+";"+(amount*.35)+" "+cx+" "+cy+";"+(amount*-.35)+" "+cx+" "+cy+";0 "+cx+" "+cy,keyTimes:"0;.2;.4;.6;.8;1",begin,dur,fill:"remove",additive:"sum"});}else if(action.type==="coin-flip"){animation=make("animateTransform",{attributeName:"transform",type:"scale",values:"1 1;.08 1;1 1",keyTimes:"0;.5;1",begin,dur,fill:"remove",additive:"sum"});}if(animation)clone.append(animation);});out.append(clone);});const blob=new Blob([new XMLSerializer().serializeToString(out)],{type:"image/svg+xml"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="live-icon.svg";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$("editor-status").textContent="Animated SVG exported";});
-  updateCount();renderTracks();syncOutputs();setTool("none");updateViewBox();updateHistoryButtons();renderTimeline();
+  $("svg-import").addEventListener("change",async e=>{const file=e.target.files&&e.target.files[0];if(!file)return;try{const source=await file.text();if(source.length>2_000_000)throw new Error("SVG is larger than the 2 MB import limit.");const doc=new DOMParser().parseFromString(source,"image/svg+xml");if(doc.querySelector("parsererror"))throw new Error("The file is not valid SVG.");const root=doc.documentElement;if(root.localName!=="svg")throw new Error("The file does not contain an SVG root.");const clean=node=>{if(node.nodeType!==1)return null;const tag=node.localName.toLowerCase();if(!allowed.has(tag))return null;const out=make(tag);for(const attr of [...node.attributes]){const n=attr.name.toLowerCase(),v=attr.value;if(n.startsWith("on")||n==="style"&&/url\s*\(/i.test(v)||/javascript:|https?:\/\//i.test(v)&&/(href|url|src)/i.test(n))continue;if(["id","class","d","x","y","x1","x2","y1","y2","cx","cy","r","rx","ry","width","height","points","fill","fill-rule","stroke","stroke-width","stroke-linecap","stroke-linejoin","stroke-dasharray","stroke-dashoffset","opacity","transform","viewBox","preserveAspectRatio","xmlns"].includes(n)||n.startsWith("data-"))out.setAttribute(attr.name,v);}for(const child of [...node.children]){const copied=clean(child);if(copied)out.append(copied);}return out;};const imported=[...root.children].map(clean).filter(Boolean);if(!imported.length)throw new Error("No supported SVG vector elements were found.");snapshot();imported.forEach((el,i)=>{register(el,"Imported "+(i+1));layer.append(el);applyAnimation(el);});updateCount();selectShape(imported[0]);$("editor-status").textContent="SVG imported";}catch(err){$("editor-status").textContent=err.message||"SVG import failed";}finally{e.target.value="";}});
+  $("export-button").addEventListener("click",()=>{const out=make("svg",{xmlns:NS,viewBox:canvas.getAttribute("viewBox")||"0 0 480 480",width:480,height:480});const style=make("style");style.textContent="@keyframes live-pulse{50%{transform:scale(1.12)}}@keyframes live-float{50%{transform:translateY(-12px)}}@keyframes live-rotate{to{transform:rotate(360deg)}}@keyframes live-bounce{0%,100%{transform:translateY(0)}45%{transform:translateY(var(--anim-distance-negative,-12px))}}@keyframes live-shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(var(--anim-distance-negative,-12px))}40%,80%{transform:translateX(var(--anim-distance,12px))}}@keyframes live-fade{0%,100%{opacity:1}50%{opacity:.12}}@keyframes live-swing{0%,100%{transform:rotate(0)}25%{transform:rotate(var(--anim-angle-negative,-12deg))}75%{transform:rotate(var(--anim-angle,12deg))}}@keyframes live-draw{to{stroke-dashoffset:0}}.anim-pulse,.anim-float,.anim-rotate,.anim-bounce,.anim-shake,.anim-swing{transform-box:fill-box;transform-origin:center}.anim-swing{transform-origin:top center}.anim-pulse{animation-name:live-pulse}.anim-float{animation-name:live-float}.anim-rotate{animation-name:live-rotate}.anim-bounce{animation-name:live-bounce}.anim-shake{animation-name:live-shake}.anim-fade{animation-name:live-fade}.anim-swing{animation-name:live-swing}.anim-draw{animation-name:live-draw}";out.append(style);shapes.forEach(s=>{const clone=s.cloneNode(true);clone.classList.remove("selected");clone.removeAttribute("data-live-geometry");if(!readMotionRecipe(clone).steps.length&&clone.dataset.animation&&clone.dataset.animation!=="none"){const d=clone.dataset;clone.style.animationName="live-"+d.animation;clone.style.animationDuration=(d.duration||2)+"s";clone.style.animationDelay=(d.delay||0)+"s";clone.style.animationTimingFunction=d.easing||"ease-in-out";clone.style.animationIterationCount=d.repeat||"infinite";clone.style.animationDirection=d.direction||"normal";clone.style.setProperty("--anim-distance",(d.intensity||12)+"px");clone.style.setProperty("--anim-distance-negative","-"+(d.intensity||12)+"px");clone.style.setProperty("--anim-angle",(d.intensity||12)+"deg");clone.style.setProperty("--anim-angle-negative","-"+(d.intensity||12)+"deg");if(d.animation==="draw"){try{clone.style.setProperty("--draw-length",String(clone.getTotalLength()));clone.style.strokeDasharray="var(--draw-length)";clone.style.strokeDashoffset="var(--draw-length)";}catch{}}}const recipe=readMotionRecipe(clone);if(recipe.steps.length)window.LiveIconAnimation?.appendSvgAnimations(clone,recipe);clone.removeAttribute("data-motion-recipe");clone.removeAttribute("data-sequence-actions");out.append(clone);});const blob=new Blob([new XMLSerializer().serializeToString(out)],{type:"image/svg+xml"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="live-icon.svg";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$("editor-status").textContent="Animated SVG exported";});
+  updateCount();syncOutputs();syncRecipeControls();setTool("none");updateViewBox();updateHistoryButtons();
 })();
