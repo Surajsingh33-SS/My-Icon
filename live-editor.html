@@ -27,6 +27,7 @@
         <button class="tool" data-tool="rect" type="button" aria-pressed="false">▭ <span>Rectangle</span></button>
         <button class="tool" data-tool="circle" type="button" aria-pressed="false">◯ <span>Circle</span></button>
         <button class="tool" data-tool="line" type="button" aria-pressed="false">／ <span>Line</span></button>
+        <button class="tool" data-tool="pen" type="button" aria-pressed="false">⌁ <span>Freehand</span></button>
       </div>
       <div class="control-section">
         <label for="fill-color">Fill colour</label>
@@ -50,9 +51,20 @@
           <option value="draw">Draw reveal</option>
         </select>
         <label for="duration">Duration <output id="duration-value">2.0s</output></label>
-        <input id="duration" type="range" min="0.5" max="6" step="0.5" value="2">
+        <input id="duration" type="range" min="0.25" max="10" step="0.25" value="2">
+        <label for="delay">Delay <output id="delay-value">0s</output></label>
+        <input id="delay" type="range" min="0" max="5" step="0.25" value="0">
+        <label for="intensity">Intensity <output id="intensity-value">12</output></label>
+        <input id="intensity" type="range" min="2" max="40" value="12">
+        <label for="easing">Easing</label>
+        <select id="easing"><option value="ease-in-out">Ease in/out</option><option value="linear">Linear</option><option value="ease-in">Ease in</option><option value="ease-out">Ease out</option></select>
+        <label for="repeat">Repeat</label>
+        <select id="repeat"><option value="infinite">Infinite</option><option value="1">Once</option><option value="2">2 times</option><option value="3">3 times</option><option value="5">5 times</option></select>
+        <label for="direction">Direction</label>
+        <select id="direction"><option value="normal">Normal</option><option value="alternate">Alternate</option><option value="reverse">Reverse</option></select>
       </div>
-      <p class="hint">Import an SVG or draw shapes. Select an object to animate it. Imported SVG elements are kept as editable vector artwork when supported.</p>
+      <div class="control-section"><label for="object-name">Object name</label><input id="object-name" class="text-control" type="text" maxlength="48" placeholder="Selected object"></div>
+      <p class="hint">Choose a drawing tool, drag on the canvas, then select an object to style and animate it. Import existing SVG artwork to begin from an icon.</p>
     </aside>
     <section class="canvas-area">
       <div class="canvas-heading"><div><h1>Live Icon Editor</h1><p>Create a shape and preview a simple animation.</p></div><span class="canvas-tag">SVG · LIVE PREVIEW</span></div>
@@ -63,7 +75,7 @@
           <g id="shape-layer"></g>
         </svg>
       </div>
-      <div class="canvas-footer"><span id="shape-count">0 objects</span><span>480 × 480 viewBox</span></div>
+      <div class="canvas-footer"><span id="shape-count">0 objects</span><span>480 × 480 viewBox</span><button id="fit-button" class="button quiet" type="button">Fit view</button></div>
     </section>
     <aside class="properties-panel panel">
       <div class="panel-heading"><span>PROPERTIES</span><small>OBJECT</small></div>
