@@ -36,3 +36,5 @@ test("after endpoint contact the arc grows from the other end in the opposite di
   assert.ok(after.arcSpan>-.5);
   assert.ok(after.endAngle<after.startAngle);
 });
+
+test("arc span remains signed after endpoints meet and grows from the opposite end",()=>{const path={kind:"circular-endpoints",cx:60,cy:70,radius:25,startAngle:0,endAngle:Math.PI/2,sweep:1,startTime:0,direction:1};const speed={duration:1,leadingMultiplier:1.5,trailingMultiplier:.5,leadingEasing:"linear",trailingEasing:"linear"};const contact=evaluateCurveEndpoints(path,speed,.25),after=evaluateCurveEndpoints(path,speed,.3),further=evaluateCurveEndpoints(path,speed,.4);assert.ok(Math.abs(contact.arcSpan)<1e-8);assert.ok(after.arcSpan<0);assert.ok(Math.abs(further.arcSpan)>Math.abs(after.arcSpan));});
