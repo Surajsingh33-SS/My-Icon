@@ -118,3 +118,11 @@ button{color:inherit}
 .object-inspector label{color:var(--text-secondary);font-size:11px;font-weight:600}
 .object-inspector input{width:100%;min-width:0;min-height:31px;padding:5px 7px;border:1px solid var(--border-default);border-radius:var(--radius-sm);background:var(--bg-input);color:var(--text-primary);font:11px var(--font-mono)}
 .object-inspector input:disabled{opacity:.45}
+
+/* Live Editor tool cards follow the Static Editor's compact stroke-tool treatment. */
+.tool-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tool-list .tool{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px 8px;min-height:76px;border-radius:var(--radius-md);background:var(--bg-surface);border:1px solid var(--border-subtle);color:var(--text-secondary);cursor:grab;user-select:none;transition:var(--transition-fast)}
+.tool-list .tool svg{width:30px;height:30px;margin-bottom:4px;fill:none!important;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tool-list .tool span{font-size:11px;font-weight:600;color:var(--text-secondary)}
+.tool-list .tool.active{border-color:var(--accent);background:var(--bg-surface-hover)}
+.tool-list .tool:active{cursor:grabbing;transform:scale(.96)}
