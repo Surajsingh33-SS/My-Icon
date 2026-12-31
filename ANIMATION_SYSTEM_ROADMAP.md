@@ -59,10 +59,12 @@ The editor's drawing and object manipulation code must not own animation time. P
 - [x] Add engine tests for recipe normalisation and sequence compilation.
 
 ### Phase 2 — Finish the recipe authoring experience
-- [ ] Give every recipe step editable duration, easing and effect parameters.
-- [ ] Add drag-and-drop step reordering and duplicate-step actions.
-- [ ] Add per-step enable/disable and a one-step preview control.
-- [ ] Make the preview state consistent when switching objects, undoing and redoing.
+- [x] Give every recipe step editable duration, easing and applicable effect parameters.
+- [x] Add drag-and-drop and keyboard-accessible step reordering.
+- [x] Add duplicate-step and remove-step actions.
+- [x] Add per-step enable/disable and one-step preview.
+- [x] Keep preview state coherent when switching objects and add isolated one-step previews.
+- [ ] Verify preview state through extended undo/redo and multi-object interaction testing.
 - [ ] Add recipe presets that users can apply to one or multiple selected objects.
 - [ ] Migrate simple CSS animation presets into the shared recipe effect library.
 
