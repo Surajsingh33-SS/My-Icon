@@ -52,7 +52,6 @@
           <option value="fade">Fade</option>
           <option value="swing">Swing</option>
           <option value="draw">Draw reveal</option>
-          <option value="elastic-arc">Elastic Arc (curves)</option>
         </select>
         <label for="duration">Duration <output id="duration-value">2.0s</output></label>
         <input id="duration" type="range" min="0.25" max="10" step="0.25" value="2">
@@ -112,14 +111,14 @@
           <div id="polygon-corner-angle-row" class="inspector-field" hidden><label for="polygon-corner-angle">Corner angle (°)</label><input id="polygon-corner-angle" type="number" min="1" max="179" step="0.1" value="90" hidden></div>
         </div>
         <div id="curve-motion-controls" class="curve-motion-controls" hidden>
-          <strong>ELASTIC CURVE MOTION</strong>
-          <p>Both ends follow the same circle. Give each handle its own speed.</p>
+          <strong>CURVE HANDLE TRACK</strong>
+          <p>Animate the two curve endpoints independently. This track is separate from the object's animation effect.</p>
           <label for="curve-leading-speed">Leading end speed <output id="curve-leading-speed-value">1.50×</output></label>
           <input id="curve-leading-speed" type="range" min="0.05" max="3" step="0.05" value="1.5" disabled>
           <label for="curve-trailing-speed">Trailing end speed <output id="curve-trailing-speed-value">0.55×</output></label>
           <input id="curve-trailing-speed" type="range" min="0.05" max="3" step="0.05" value="0.55" disabled>
-          <button id="apply-elastic-arc" class="button quiet" type="button">Apply elastic arc</button>
-          <small>Duration and easing are controlled above. Each endpoint has its own speed; the centre and radius stay fixed.</small>
+          <button id="apply-elastic-arc" class="button quiet" type="button">Add handle track</button>
+          <small>Duration and delay are controlled above. Each endpoint has its own speed; the centre and radius stay fixed.</small>
         </div>
         <button id="delete-button" class="button danger" type="button">Delete selected</button>
       </div>
