@@ -228,3 +228,8 @@ button{color:inherit}
 .canvas-footer .timeline-scrubber{display:block;flex:none;width:100%;min-width:0;max-width:none;height:18px;margin:0;padding:0;accent-color:var(--accent)}
 .canvas-footer .timeline-keyframes{flex:none;width:100%;margin:2px 0 0}
 @media(max-width:760px){.canvas-footer{flex-direction:column;gap:5px}.canvas-footer .timeline-ruler{flex:none;width:100%;min-width:0;padding:0 8px}.canvas-footer .timeline-scrubber{flex:none;width:100%;min-width:0}.canvas-footer .timeline-keyframes{flex:none;width:100%}}
+
+/* Timeline lifecycle visibility is isolated from editor selection and export. */
+#icon-canvas [data-timeline-hidden="true"]{visibility:hidden!important}
+.animation-track.is-history{border-style:dashed;opacity:.82}
+.animation-track.is-history span{color:var(--text-muted)}
