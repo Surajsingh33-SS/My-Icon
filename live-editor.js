@@ -577,7 +577,7 @@
       bodyDrag.items.forEach(item=>applyTranslatedSnapshot(item,dx,dy));drawSelectionHandles();return;
     }
     if(!drawing||!start)return;
-    if(tool==="pen"||tool==="path"||tool==="cutout"){
+    if(tool==="pen"||tool==="path"){
       drawing._points.push({x:p.x,y:p.y});drawing.setAttribute("d",drawPointPath(drawing._points));return;
     }
     const x=Math.min(start.x,p.x),y=Math.min(start.y,p.y),w=Math.abs(start.x-p.x),h=Math.abs(start.y-p.y);
