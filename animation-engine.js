@@ -14,4 +14,20 @@ function evaluateCurveEndpoints(path,speed,time){
   return{kind:"curve",cx:Number(path.cx),cy:Number(path.cy),radius:Number(path.radius),startAngle,endAngle:startAngle+span,sweep:span<0?-1:1,arcSpan:span};
 }
 function evaluateDrawingProgress(path,speed,time){if(!path||path.kind!=="stroke-reveal"||!speed)return null;const start=Number(path.startTime)||0,duration=Math.max(.01,Number(speed.duration)||1),progress=(Number(time)-start)/duration;return ease(progress,speed.easing);}
-return Object.freeze({version:1,ease,evaluateCurveEndpoints,evaluateDrawingProgress});});
+function appendSequenceAction(actions,type,startTime,duration,options={}){
+  const allowed=new Set(["draw","spin","recoil","pulse"]);if(!allowed.has(type))throw new TypeError("Unsupported sequence action: "+type);
+  const list=Array.isArray(actions)?actions.slice():[],lastEnd=list.reduce((end,item)=>Math.max(end,Number(item.startTime||0)+Math.max(.01,Number(item.duration)||1)),0);
+  const start=Math.max(Number(startTime)||0,lastEnd),d=Math.max(.05,Math.min(60,Number(duration)||1));
+  list.push({type,startTime:start,duration:d,easing:options.easing||"ease-in-out",amount:clamp(options.amount??12,0,100)});return list;
+}
+function evaluateActionSequence(actions,time){
+  const state={rotation:0,translateX:0,translateY:0,scale:1,drawProgress:null};if(!Array.isArray(actions))return state;
+  for(const action of actions){if(!action||typeof action!=="object")continue;const start=Number(action.startTime)||0,duration=Math.max(.01,Number(action.duration)||1),raw=(Number(time)-start)/duration;
+    if(raw<0)continue;const p=ease(clamp(raw,0,1),action.easing),amount=clamp(action.amount??12,0,100);
+    if(action.type==="draw")state.drawProgress=p;
+    else if(action.type==="spin")state.rotation+=360*p;
+    else if(action.type==="recoil"){const kick=Math.sin(Math.PI*p)*amount;state.translateX+=kick;state.translateY-=kick*.25;}
+    else if(action.type==="pulse")state.scale*=1+.12*Math.sin(Math.PI*p);
+  }return state;
+}
+return Object.freeze({version:2,ease,evaluateCurveEndpoints,evaluateDrawingProgress,appendSequenceAction,evaluateActionSequence});});
