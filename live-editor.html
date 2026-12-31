@@ -15,7 +15,7 @@
     <a class="brand" href="index.html#live-icons" aria-label="Back to Live Icons gallery">‹ <span>Live Icons</span></a>
     <div class="top-actions">
       <span class="status" id="editor-status" aria-live="polite">New live icon</span>
-      <button id="clear-button" class="button quiet" type="button">Clear</button>
+      <label class="button quiet import-button" for="svg-import">Import SVG</label><input id="svg-import" type="file" accept=".svg,image/svg+xml" hidden><button id="clear-button" class="button quiet" type="button">Clear</button>
       <button id="export-button" class="button primary" type="button">Export SVG</button>
     </div>
   </header>
@@ -42,12 +42,12 @@
           <option value="none">None</option>
           <option value="pulse">Pulse</option>
           <option value="float">Float</option>
-          <option value="rotate">Rotate</option>
+          <option value="rotate">Rotate</option>\n          <option value="bounce">Bounce</option>\n          <option value="shake">Shake</option>\n          <option value="fade">Fade</option>\n          <option value="swing">Swing</option>\n          <option value="draw">Draw reveal</option>
         </select>
         <label for="duration">Duration <output id="duration-value">2.0s</output></label>
         <input id="duration" type="range" min="0.5" max="6" step="0.5" value="2">
       </div>
-      <p class="hint">Choose a shape tool, then drag on the canvas. Select a shape to apply animation.</p>
+      <div class="control-section"><label for="animation-property">Custom property</label><select id="animation-property"><option value="transform">Transform</option><option value="opacity">Opacity</option><option value="fill">Fill colour</option></select></div>\n      <p class="hint">Import an SVG or draw shapes. Select an object to animate it. Imported SVG elements are kept as editable vector artwork when supported.</p>
     </aside>
     <section class="canvas-area">
       <div class="canvas-heading"><div><h1>Live Icon Editor</h1><p>Create a shape and preview a simple animation.</p></div><span class="canvas-tag">SVG · LIVE PREVIEW</span></div>
@@ -67,7 +67,7 @@
         <p class="selected-name" id="selected-name">Shape selected</p>
         <button id="delete-button" class="button danger" type="button">Delete selected</button>
       </div>
-      <div class="tip-card"><strong>Getting started</strong><p>This is the first isolated Live Editor foundation. Timeline and advanced animation controls can be added later without changing the Static Editor.</p></div>
+      <div class="timeline-card"><div class="timeline-heading"><strong>ANIMATION TRACKS</strong><button id="preview-button" class="button quiet" type="button">▶ Preview</button></div><div id="animation-list" class="animation-list"><p>No animated objects yet.</p></div></div><div class="tip-card"><strong>Live SVG workflow</strong><p>Each object can have its own effect and timing. Export creates a standalone animated SVG.</p></div>
     </aside>
   </main>
   <script src="live-editor.js"></script>
