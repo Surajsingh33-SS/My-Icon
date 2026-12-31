@@ -232,7 +232,7 @@
     if(tag==="polygon"){
       const pts=(selected.getAttribute("points")||"").trim().split(/[\s,]+/).map(Number);
       const vertices=[];for(let i=0;i+1<pts.length;i+=2)vertices.push({x:pts[i],y:pts[i+1]});
-      if(vertices.length===4){
+      if(vertices.length>=3){
         vertices.forEach((v,i)=>addHandle(v.x,v.y,"vertex-"+i,"#10131a",.32,.9,"polygon-corner"));
         vertices.forEach((v,i)=>{const next=vertices[(i+1)%4];addHandle((v.x+next.x)/2,(v.y+next.y)/2,"side-"+i,"#10131a",.32,.9,"polygon-side");});
       }
@@ -513,7 +513,7 @@
         }else if(selected.tagName.toLowerCase()==="polygon"){
           const raw=(d.attrs.points||"").trim().split(/[\s,]+/).map(Number),vertices=[];
           for(let i=0;i+1<raw.length;i+=2)vertices.push({x:raw[i],y:raw[i+1]});
-          if(vertices.length===4){
+          if(vertices.length>=3){
             const index=Number(d.action.split("-")[1]);
             if(d.kind==="polygon-corner"&&Number.isInteger(index)&&vertices[index]){
               vertices[index].x+=dx;vertices[index].y+=dy;
