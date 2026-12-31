@@ -635,7 +635,11 @@
     if(e.key==="?"&&!ctrl){e.preventDefault();$("shortcuts-modal").classList.toggle("show");return;}
     if(e.key==="Escape"){
       if(drawing){drawing.remove();drawing=null;start=null;return;}
-      if(marqueeDrag){marqueeDrag=null;marqueeLayer.style.display="none";return;}
+      if(marqueeDrag){
+        const previous=marqueeDrag.initialSelection||[];
+        marqueeDrag=null;marqueeLayer.style.display="none";
+        selectShapes(previous,previous[0]||null);return;
+      }
       if($("shortcuts-modal").classList.contains("show")){$("shortcuts-modal").classList.remove("show");return;}
       selectShape(null);setTool("select");return;
     }
