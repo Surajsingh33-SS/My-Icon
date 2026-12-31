@@ -53,6 +53,7 @@ A curve keeps a stable centre and radius. Its two endpoint angles are independen
 
 ### Phase 3 — Easy animation authoring
 - [x] Stroke reveal with per-object start time, independent duration and easing.
+- [x] Duplicated shapes receive fresh animation start timestamps.
 - [x] Independent curve endpoint paths and speed profiles for the elastic-arc preset.
 - [x] Editable leading/trailing speed controls for the elastic-arc preset.
 - [ ] Add arbitrary custom path editing and keyframed speed profiles.
