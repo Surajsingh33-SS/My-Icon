@@ -72,3 +72,18 @@ test("unsupported sequence actions are rejected",()=>{
   const {appendSequenceAction}=require("../animation-engine.js");
   assert.throws(()=>appendSequenceAction([],"mystery",0,1),/Unsupported sequence action/);
 });
+
+test("alarm ring oscillates and returns to neutral rotation",()=>{
+  const {evaluateActionSequence}=require("../animation-engine.js");
+  const actions=[{type:"alarm-ring",startTime:0,duration:1,easing:"linear",amount:12}];
+  const moving=evaluateActionSequence(actions,.0625);
+  const end=evaluateActionSequence(actions,1);
+  assert.notEqual(moving.rotation,0);assert.equal(end.rotation,0);
+});
+test("coin flip narrows horizontally then returns to its original scale",()=>{
+  const {evaluateActionSequence}=require("../animation-engine.js");
+  const actions=[{type:"coin-flip",startTime:0,duration:1,easing:"linear"}];
+  const middle=evaluateActionSequence(actions,.5);
+  const end=evaluateActionSequence(actions,1);
+  assert.equal(middle.scaleX,.08);assert.equal(middle.scaleY,1);assert.equal(end.scaleX,1);
+});
