@@ -258,8 +258,8 @@
       const pts=(selected.getAttribute("points")||"").trim().split(/[\s,]+/).map(Number);
       const vertices=[];for(let i=0;i+1<pts.length;i+=2)vertices.push({x:pts[i],y:pts[i+1]});
       if(vertices.length>=3){
-        vertices.forEach((v,i)=>addHandle(v.x,v.y,"vertex-"+i,"#10131a",.32,.9,"polygon-corner"));
-        vertices.forEach((v,i)=>{const next=vertices[(i+1)%vertices.length];addHandle((v.x+next.x)/2,(v.y+next.y)/2,"side-"+i,"#10131a",.32,.9,"polygon-side");});
+        vertices.forEach((v,i)=>addHandle(v.x,v.y,"vertex-"+i,"#000000",.32,.9,"polygon-corner"));
+        vertices.forEach((v,i)=>{const next=vertices[(i+1)%vertices.length];addHandle((v.x+next.x)/2,(v.y+next.y)/2,"side-"+i,"#94A3B8",.32,.9,"polygon-side");});
       }
       return;
     }
