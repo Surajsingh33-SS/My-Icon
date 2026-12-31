@@ -27,66 +27,152 @@
       guides.append(dots);
     }
   }
+  // Static Editor's artboard is 24 units; Live Editor uses 480.
+  // Scaling by 20 preserves the same visual handle proportions.
+  const HANDLE_SCALE=20;
+  function readLiveGeometry(el){
+    try{
+      const stored=JSON.parse(el.getAttribute("data-live-geometry")||"null");
+      if(stored&&typeof stored==="object")return stored;
+    }catch{}
+    if(el.tagName.toLowerCase()!=="path")return null;
+    const d=el.getAttribute("d")||"",name=(el.dataset.name||"").toLowerCase();
+    const values=d.match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi)?.map(Number)||[];
+    let inferred=null;
+    if(name.includes("ellipse arc")&&/\bA\b/i.test(d)&&values.length>=9){
+      const x1=values[0],y1=values[1],x2=values[values.length-2],y2=values[values.length-1];
+      inferred={kind:"ellipse-arc",cx:(x1+x2)/2,cy:(y1+y2)/2,rx:Math.abs(values[2]),ry:Math.abs(values[3]),rotation:(values[4]||0)*Math.PI/180,startAngle:x1<=x2?Math.PI:0,endAngle:x1<=x2?0:Math.PI,sweep:values[6]??1};
+    }else if(name.startsWith("curve")&&/\bA\b/i.test(d)&&values.length>=9){
+      const x1=values[0],y1=values[1],x2=values[values.length-2],y2=values[values.length-1],cx=(x1+x2)/2,cy=(y1+y2)/2;
+      inferred={kind:"curve",cx,cy,radius:Math.abs(values[2]),startAngle:Math.atan2(y1-cy,x1-cx),endAngle:Math.atan2(y2-cy,x2-cx),sweep:values[6]??1};
+    }else if((name.includes("bezier")||/\bC\b/i.test(d))&&/\bC\b/i.test(d)&&values.length>=8){
+      inferred={kind:"bezier",p0:{x:values[0],y:values[1]},c1:{x:values[2],y:values[3]},c2:{x:values[4],y:values[5]},p3:{x:values[6],y:values[7]}};
+    }else if(name.startsWith("path")&&/^\s*M/i.test(d)&&/\bL\b/i.test(d)&&values.length>=4&&values.length%2===0){
+      const points=[];for(let i=0;i<values.length;i+=2)points.push({x:values[i],y:values[i+1]});
+      inferred={kind:"points",points};
+    }
+    if(inferred){writeLiveGeometry(el,inferred);return inferred;}
+    return null;
+  }
+  function writeLiveGeometry(el,geometry){el.setAttribute("data-live-geometry",JSON.stringify(geometry));}
+  function cloneGeometry(value){return value?JSON.parse(JSON.stringify(value)):null;}
+  function fmt(n){return Number(Number(n).toFixed(3));}
+  function normalizedArcDelta(start,end,sweep=1){
+    let delta=end-start;
+    if(sweep===1){while(delta<0)delta+=Math.PI*2;while(delta>=Math.PI*2)delta-=Math.PI*2;}
+    else{while(delta>0)delta-=Math.PI*2;while(delta<=-Math.PI*2)delta+=Math.PI*2;}
+    return delta;
+  }
+  function curvePoint(g,angle){return{x:g.cx+g.radius*Math.cos(angle),y:g.cy+g.radius*Math.sin(angle)};}
+  function ellipseArcPoint(g,angle){
+    const rotation=g.rotation||0,lx=g.rx*Math.cos(angle),ly=g.ry*Math.sin(angle);
+    return{x:g.cx+lx*Math.cos(rotation)-ly*Math.sin(rotation),y:g.cy+lx*Math.sin(rotation)+ly*Math.cos(rotation)};
+  }
+  function updateGeometryPath(el,g){
+    if(!g)return;
+    writeLiveGeometry(el,g);
+    if(g.kind==="curve"){
+      const start=curvePoint(g,g.startAngle),end=curvePoint(g,g.endAngle),delta=normalizedArcDelta(g.startAngle,g.endAngle,g.sweep??1);
+      el.setAttribute("d","M "+fmt(start.x)+" "+fmt(start.y)+" A "+fmt(g.radius)+" "+fmt(g.radius)+" 0 "+(Math.abs(delta)>Math.PI?1:0)+" "+(g.sweep??1)+" "+fmt(end.x)+" "+fmt(end.y));
+    }else if(g.kind==="ellipse-arc"){
+      const start=ellipseArcPoint(g,g.startAngle),end=ellipseArcPoint(g,g.endAngle),delta=normalizedArcDelta(g.startAngle,g.endAngle,g.sweep??1);
+      el.setAttribute("d","M "+fmt(start.x)+" "+fmt(start.y)+" A "+fmt(g.rx)+" "+fmt(g.ry)+" "+fmt((g.rotation||0)*180/Math.PI)+" "+(Math.abs(delta)>Math.PI?1:0)+" "+(g.sweep??1)+" "+fmt(end.x)+" "+fmt(end.y));
+    }else if(g.kind==="bezier"){
+      el.setAttribute("d","M "+fmt(g.p0.x)+" "+fmt(g.p0.y)+" C "+fmt(g.c1.x)+" "+fmt(g.c1.y)+" "+fmt(g.c2.x)+" "+fmt(g.c2.y)+" "+fmt(g.p3.x)+" "+fmt(g.p3.y));
+    }else if(g.kind==="points"&&g.points?.length){
+      el.setAttribute("d","M "+g.points.map(p=>fmt(p.x)+" "+fmt(p.y)).join(" L "));
+    }
+  }
   function drawSelectionHandles(){
     selectionUI.replaceChildren();
     if(!selected)return;
-    let b;try{b=selected.getBBox()}catch{return}
-    const tag=selected.tagName.toLowerCase();
-    const addHandle=(cx,cy,name,color="#10131a")=>{
-      const hit=make("circle",{cx,cy,r:14,fill:"transparent","pointer-events":"all","data-handle":name});
-      const visible=make("circle",{cx,cy,r:3.1,fill:color,stroke:"#fff","stroke-width":1.1,"pointer-events":"none"});
-      hit.addEventListener("pointerenter",()=>visible.setAttribute("r","4.1"));
-      hit.addEventListener("pointerleave",()=>visible.setAttribute("r","3.1"));
-      selectionUI.append(hit,visible);
+    let bounds;try{bounds=selected.getBBox()}catch{return}
+    const tag=selected.tagName.toLowerCase(),geometry=readLiveGeometry(selected);
+    const addHandle=(cx,cy,action,color="#10131a",visibleRadius=.32,hitRadius=.85,kind="basic")=>{
+      const hover=make("circle",{cx,cy,r:1.05*HANDLE_SCALE,fill:"#64748B","pointer-events":"none",opacity:0});
+      const visible=make("circle",{cx,cy,r:visibleRadius*HANDLE_SCALE,fill:color,stroke:"#FFFFFF","stroke-width":.1*HANDLE_SCALE,"pointer-events":"none"});
+      const hit=make("circle",{cx,cy,r:hitRadius*HANDLE_SCALE,fill:"transparent",stroke:"transparent","stroke-width":.5*HANDLE_SCALE,"pointer-events":"all","data-handle-action":action,"data-handle-kind":kind});
+      const cursors={"start":"grab","end":"grab","rotate-a":"grab","rotate-b":"grab","radius":"ns-resize","rx":"ew-resize","ry":"ns-resize","p0":"move","p3":"move","c1":"move","c2":"move","nw":"nwse-resize","n":"ns-resize","ne":"nesw-resize","e":"ew-resize","se":"nwse-resize","s":"ns-resize","sw":"nesw-resize","w":"ew-resize","corner-radius":"ew-resize"};
+      hit.style.cursor=cursors[action]||"move";
+      hit.addEventListener("pointerenter",()=>hover.setAttribute("opacity",".75"));
+      hit.addEventListener("pointerleave",()=>hover.setAttribute("opacity","0"));
+      selectionUI.append(hover,visible,hit);
     };
-    const addGuide=(x1,y1,x2,y2)=>selectionUI.append(make("line",{x1,y1,x2,y2,stroke:"#f8fafc","stroke-width":.7,"stroke-dasharray":"2 2","pointer-events":"none",opacity:.8}));
+    const addGuide=(x1,y1,x2,y2)=>selectionUI.append(make("line",{x1,y1,x2,y2,stroke:"#64748B","stroke-width":.08*HANDLE_SCALE,"stroke-dasharray":".35 .25","pointer-events":"none"}));
+    // The same endpoint handles used by the Static Editor.
     if(tag==="line"){
-      addHandle(Number(selected.getAttribute("x1")),Number(selected.getAttribute("y1")),"line-start","#818CF8");
-      addHandle(Number(selected.getAttribute("x2")),Number(selected.getAttribute("y2")),"line-end","#818CF8");
+      addHandle(Number(selected.getAttribute("x1")),Number(selected.getAttribute("y1")),"start","#10131a",.32,.95,"line");
+      addHandle(Number(selected.getAttribute("x2")),Number(selected.getAttribute("y2")),"end","#10131a",.32,.95,"line");
       return;
     }
     if(tag==="circle"){
-      addHandle(Number(selected.getAttribute("cx"))+Number(selected.getAttribute("r")),Number(selected.getAttribute("cy")),"circle-radius","#10B981");
+      addHandle(Number(selected.getAttribute("cx"))+Number(selected.getAttribute("r")),Number(selected.getAttribute("cy")),"radius","#10131a",.32,.85,"basic");
       return;
     }
     if(tag==="ellipse"){
-      addHandle(Number(selected.getAttribute("cx"))+Number(selected.getAttribute("rx")),Number(selected.getAttribute("cy")),"ellipse-rx","#10B981");
-      addHandle(Number(selected.getAttribute("cx")),Number(selected.getAttribute("cy"))+Number(selected.getAttribute("ry")),"ellipse-ry","#10B981");
+      const cx=Number(selected.getAttribute("cx")),cy=Number(selected.getAttribute("cy"));
+      addHandle(cx+Number(selected.getAttribute("rx")),cy,"rx","#10131a",.32,.85,"basic");
+      addHandle(cx,cy+Number(selected.getAttribute("ry")),"ry","#10131a",.32,.85,"basic");
       return;
     }
-    if(tag==="path"){
-      const d=selected.getAttribute("d")||"";
-      const nums=d.match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi)?.map(Number)||[];
-      const isCubic=/\bC\b/i.test(d)&&nums.length>=8;
-      const isArc=/\bA\b/i.test(d)&&nums.length>=7&&!/\bC\b/i.test(d);
-      if(isCubic){
-        const pts=[[nums[0],nums[1]],[nums[2],nums[3]],[nums[4],nums[5]],[nums[6],nums[7]]];
-        addGuide(...pts[0],...pts[1]);addGuide(...pts[3],...pts[2]);
-        addHandle(...pts[0],"bezier-start","#38bdf8");
-        addHandle(...pts[1],"bezier-control-1","#fbbf24");
-        addHandle(...pts[2],"bezier-control-2","#fbbf24");
-        addHandle(...pts[3],"bezier-end","#38bdf8");
-        return;
+    // Static Editor's five-handle circular-arc model: two endpoints,
+    // two rotation controls positioned along the arc, and a radius control.
+    if(geometry?.kind==="curve"){
+      const delta=normalizedArcDelta(geometry.startAngle,geometry.endAngle,geometry.sweep??1);
+      const start=curvePoint(geometry,geometry.startAngle),end=curvePoint(geometry,geometry.endAngle);
+      const rotateB=curvePoint(geometry,geometry.startAngle+delta*.25),rotateA=curvePoint(geometry,geometry.startAngle+delta*.75);
+      addHandle(start.x,start.y,"start","#60A5FA",.32,.65,"curve");
+      addHandle(end.x,end.y,"end","#60A5FA",.32,.65,"curve");
+      addHandle(rotateB.x,rotateB.y,"rotate-b","#FBBF24",.32,.65,"curve");
+      addHandle(rotateA.x,rotateA.y,"rotate-a","#FBBF24",.32,.65,"curve");
+      addHandle(geometry.cx,geometry.cy,"radius","#10B981",.36,.65,"curve");
+      if(handleDrag?.kind==="curve"){
+        selectionUI.insertBefore(make("circle",{cx:geometry.cx,cy:geometry.cy,r:geometry.radius,fill:"none",stroke:"#94A3B8","stroke-width":.12*HANDLE_SCALE,"stroke-dasharray":".3 .25","pointer-events":"none"}),selectionUI.firstChild);
+        addGuide(geometry.cx-geometry.radius,geometry.cy,geometry.cx+geometry.radius,geometry.cy);
+        addGuide(geometry.cx,geometry.cy-geometry.radius,geometry.cx,geometry.cy+geometry.radius);
+        addGuide(geometry.cx,geometry.cy,start.x,start.y);addGuide(geometry.cx,geometry.cy,end.x,end.y);
       }
-      if(isArc){
-        const x1=nums[0],y1=nums[1],rx=Math.abs(nums[2]),ry=Math.abs(nums[3]),x2=nums[nums.length-2],y2=nums[nums.length-1];
-        const mx=(x1+x2)/2,my=(y1+y2)/2;
-        addHandle(x1,y1,"arc-start","#38bdf8");
-        addHandle(x2,y2,"arc-end","#38bdf8");
-        addHandle(mx,my-Math.max(ry,rx),"arc-radius","#fbbf24");
-        return;
-      }
-      if(/^\s*M\s/i.test(d)&&/\bL\b/i.test(d)){
-        const pts=[];const re=/(-?(?:\d+\.?\d*|\.\d+))[,\s]+(-?(?:\d+\.?\d*|\.\d+))/g;let m;
-        while((m=re.exec(d)))pts.push([Number(m[1]),Number(m[2])]);
-        pts.forEach((pt,i)=>addHandle(...pt,"path-point-"+i,i===0||i===pts.length-1?"#38bdf8":"#fbbf24"));
-        return;
-      }
+      return;
     }
-    const pad=2,x=b.x-pad,y=b.y-pad,w=Math.max(1,b.width+pad*2),h=Math.max(1,b.height+pad*2);
-    selectionUI.append(make("rect",{x,y,width:w,height:h,fill:"none",stroke:"#64748b","stroke-width":.8,"stroke-dasharray":"3 3","pointer-events":"none"}));
-    const pts={nw:[x,y],n:[x+w/2,y],ne:[x+w,y],e:[x+w,y+h/2],se:[x+w,y+h],s:[x+w/2,y+h],sw:[x,y+h],w:[x,y+h/2]};
-    for(const name of handleNames)addHandle(...pts[name],name);
+    // Static Editor's ellipse-arc endpoints and independent RX/RY handles.
+    if(geometry?.kind==="ellipse-arc"){
+      const start=ellipseArcPoint(geometry,geometry.startAngle),end=ellipseArcPoint(geometry,geometry.endAngle);
+      const rx=ellipseArcPoint(geometry,0),ry=ellipseArcPoint(geometry,Math.PI/2);
+      addHandle(start.x,start.y,"start","#60A5FA",.32,.85,"ellipse-arc");
+      addHandle(end.x,end.y,"end","#60A5FA",.32,.85,"ellipse-arc");
+      addHandle(rx.x,rx.y,"rx","#10B981",.32,.85,"ellipse-arc");
+      addHandle(ry.x,ry.y,"ry","#10B981",.32,.85,"ellipse-arc");
+      if(handleDrag?.kind==="ellipse-arc"){addGuide(geometry.cx,geometry.cy,start.x,start.y);addGuide(geometry.cx,geometry.cy,end.x,end.y);}
+      return;
+    }
+    // Imported/created Bezier paths: anchors stay attached to their control
+    // handles, just as in the Static Editor's SVG path edit mode.
+    if(geometry?.kind==="bezier"){
+      addGuide(geometry.p0.x,geometry.p0.y,geometry.c1.x,geometry.c1.y);
+      addGuide(geometry.p3.x,geometry.p3.y,geometry.c2.x,geometry.c2.y);
+      addHandle(geometry.p0.x,geometry.p0.y,"p0","#818CF8",.28,.75,"path");
+      addHandle(geometry.c1.x,geometry.c1.y,"c1","#FBBF24",.22,.75,"path");
+      addHandle(geometry.c2.x,geometry.c2.y,"c2","#FBBF24",.22,.75,"path");
+      addHandle(geometry.p3.x,geometry.p3.y,"p3","#818CF8",.28,.75,"path");
+      return;
+    }
+    if(geometry?.kind==="points"){
+      geometry.points.forEach((pt,index)=>addHandle(pt.x,pt.y,"point-"+index,index===0||index===geometry.points.length-1?"#818CF8":"#FBBF24",.26,.75,"path"));
+      return;
+    }
+    // Rectangle keeps its eight resize handles and rounded-corner handle.
+    if(tag==="rect"){
+      const x=Number(selected.getAttribute("x")),y=Number(selected.getAttribute("y")),w=Number(selected.getAttribute("width")),h=Number(selected.getAttribute("height")),rx=Number(selected.getAttribute("rx"))||0;
+      const points={nw:[x,y],n:[x+w/2,y],ne:[x+w,y],e:[x+w,y+h/2],se:[x+w,y+h],s:[x+w/2,y+h],sw:[x,y+h],w:[x,y+h/2]};
+      Object.entries(points).forEach(([name,pt])=>addHandle(pt[0],pt[1],name,"#10131a",.32,.85,"basic"));
+      if(rx>0)addHandle(x+rx,y,"corner-radius","#10131a",.32,.85,"basic");
+      return;
+    }
+    // Unknown imported SVG nodes retain a regular resize frame.
+    const pad=2,x=bounds.x-pad,y=bounds.y-pad,w=Math.max(1,bounds.width+pad*2),h=Math.max(1,bounds.height+pad*2);
+    selectionUI.append(make("rect",{x,y,width:w,height:h,fill:"none",stroke:"#64748b","stroke-width":.12*HANDLE_SCALE,"stroke-dasharray":".35 .25","pointer-events":"none"}));
+    const points={nw:[x,y],n:[x+w/2,y],ne:[x+w,y],e:[x+w,y+h/2],se:[x+w,y+h],s:[x+w/2,y+h],sw:[x,y+h],w:[x,y+h/2]};
+    Object.entries(points).forEach(([name,pt])=>addHandle(pt[0],pt[1],name,"#10131a",.32,.85,"bounds"));
   }
 
   const neonVibgyor=[
