@@ -710,44 +710,26 @@ html:not(.touch-hover-disabled) body[data-accent="#a6ff00"] .btn-finish:hover{
 }
 
 .live-icons-toggle {
-    width: 38px;
-    height: 22px;
+    min-width: 48px;
+    height: 28px;
     flex: 0 0 auto;
     margin-left: auto;
-    padding: 2px;
+    padding: 0 10px;
     border: 1px solid var(--border-default);
-    border-radius: 999px;
+    border-radius: var(--radius-md);
     background: var(--bg-surface-raised);
+    color: var(--text-primary);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
     cursor: pointer;
-    transition: background 180ms ease, border-color 180ms ease;
-}
-
-.live-icons-toggle-track {
-    display: block;
-    position: relative;
-    width: 100%;
-    height: 100%;
-}
-
-.live-icons-toggle-thumb {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: var(--text-secondary);
-    transition: transform 180ms ease, background 180ms ease;
+    transition: background 180ms ease, border-color 180ms ease, color 180ms ease;
 }
 
 .live-icons-toggle.active {
     background: var(--accent);
     border-color: var(--accent);
-}
-
-.live-icons-toggle.active .live-icons-toggle-thumb {
-    transform: translateX(16px);
-    background: #ffffff;
+    color: #ffffff;
 }
 
 html:not(.touch-hover-disabled) .live-icons-toggle:hover {
