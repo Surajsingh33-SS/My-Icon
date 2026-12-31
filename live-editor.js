@@ -364,6 +364,8 @@
     if(recipe&&Array.isArray(recipe.steps))return recipe;
     const legacy=readTrackData(el,"sequenceActions");
     if(Array.isArray(legacy)&&legacy.length)return{version:1,repeat:"infinite",steps:legacy.map(step=>({type:step.type,duration:Number(step.duration)||1,easing:step.easing||"ease-in-out",amount:Number(step.amount)||12}))};
+    const oldPreset=el?.dataset?.animation;
+    if(["draw","alarm-ring","coin-flip"].includes(oldPreset))return{version:1,repeat:el.dataset.repeat||"infinite",steps:[{type:oldPreset,duration:Number(el.dataset.duration)||1,easing:el.dataset.easing||"ease-in-out",amount:Number(el.dataset.intensity)||12}]};
     return{version:1,repeat:"infinite",steps:[]};
   }
   function syncRecipeControls(){
@@ -387,7 +389,13 @@
     if(!el)return;
     ["pulse","float","rotate","bounce","shake","fade","swing","draw"].forEach(a=>el.classList.remove("anim-"+a));
     const recipe=readMotionRecipe(el);
-    if(recipe.steps.length){el.style.animation="none";if(previewing)window.LiveIconAnimation?.play(el,recipe);else window.LiveIconAnimation?.stop(el);return;}
+    if(recipe.steps.length){
+      if(!el.dataset.motionRecipe)el.dataset.motionRecipe=JSON.stringify(recipe);
+      delete el.dataset.sequenceActions;
+      el.style.animation="none";
+      if(previewing)window.LiveIconAnimation?.play(el,recipe);else window.LiveIconAnimation?.stop(el);
+      return;
+    }
     window.LiveIconAnimation?.stop(el);
     const a=el.dataset.animation||"none";el.style.animation="none";if(a==="none"||a==="draw")return;
     el.classList.add("anim-"+a);el.style.animationName="live-"+a;el.style.animationDuration=(el.dataset.duration||2)+"s";el.style.animationDelay=(el.dataset.delay||0)+"s";
@@ -798,7 +806,7 @@
     if(!selected||selectedShapes.length!==1)return;
     const type=$("sequence-action-type").value,duration=Math.max(.05,Math.min(60,Number($("sequence-action-duration").value)||1));
     snapshot();const recipe=readMotionRecipe(selected);
-    recipe.steps=window.LiveIconAnimation.appendStep(recipe.steps,type,duration,{easing:"ease-in-out",amount:12});
+    recipe.steps=window.LiveIconAnimation.appendStep(recipe.steps,type,duration,{easing:controls.easing.value||"ease-in-out",amount:Number(controls.intensity.value)||12});
     recipe.repeat=$("recipe-repeat")?.value||recipe.repeat||"infinite";
     selected.dataset.motionRecipe=JSON.stringify(recipe);delete selected.dataset.sequenceActions;syncRecipeControls();applyAnimation(selected);$("editor-status").textContent="Animation step added";
   });
