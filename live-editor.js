@@ -127,7 +127,10 @@
     writeLiveGeometry(el,g);
     if(g.kind==="curve"){
       const start=curvePoint(g,g.startAngle),end=curvePoint(g,g.endAngle),delta=normalizedArcDelta(g.startAngle,g.endAngle,g.sweep??1);
-      el.setAttribute("d","M "+fmt(start.x)+" "+fmt(start.y)+" A "+fmt(g.radius)+" "+fmt(g.radius)+" 0 "+(Math.abs(delta)>Math.PI?1:0)+" "+(g.sweep??1)+" "+fmt(end.x)+" "+fmt(end.y));
+      if(Math.abs(g.endAngle-g.startAngle)>=Math.PI*2-.001){
+        const direction=g.endAngle>=g.startAngle?1:-1,mid=curvePoint(g,g.startAngle+direction*Math.PI);
+        el.setAttribute("d","M "+fmt(start.x)+" "+fmt(start.y)+" A "+fmt(g.radius)+" "+fmt(g.radius)+" 0 1 "+(g.sweep??1)+" "+fmt(mid.x)+" "+fmt(mid.y)+" A "+fmt(g.radius)+" "+fmt(g.radius)+" 0 1 "+(g.sweep??1)+" "+fmt(start.x)+" "+fmt(start.y));
+      }else el.setAttribute("d","M "+fmt(start.x)+" "+fmt(start.y)+" A "+fmt(g.radius)+" "+fmt(g.radius)+" 0 "+(Math.abs(delta)>Math.PI?1:0)+" "+(g.sweep??1)+" "+fmt(end.x)+" "+fmt(end.y));
     }else if(g.kind==="ellipse-arc"){
       const start=ellipseArcPoint(g,g.startAngle),end=ellipseArcPoint(g,g.endAngle),delta=normalizedArcDelta(g.startAngle,g.endAngle,g.sweep??1);
       el.setAttribute("d","M "+fmt(start.x)+" "+fmt(start.y)+" A "+fmt(g.rx)+" "+fmt(g.ry)+" "+fmt((g.rotation||0)*180/Math.PI)+" "+(Math.abs(delta)>Math.PI?1:0)+" "+(g.sweep??1)+" "+fmt(end.x)+" "+fmt(end.y));
@@ -319,6 +322,31 @@
   }
   function setTool(next){tool=next;document.querySelectorAll(".tool").forEach(b=>{const active=b.dataset.tool===tool;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});canvas.style.cursor=tool==="none"?"default":"crosshair";}
   function setValue(input,value){if(!input)return;if(input.type==="color"){if(/^#[0-9a-f]{6}$/i.test(value||""))input.value=value;}else input.value=value;}
+  function readTrackData(el,key){try{return JSON.parse(el?.dataset?.[key]||"null");}catch{return null;}}
+  function configureElasticArc(el){
+    const geometry=readLiveGeometry(el);if(!geometry||geometry.kind!=="curve")return false;
+    if(!el.dataset.motionPath)el.dataset.motionPath=JSON.stringify({kind:"circular-endpoints",cx:geometry.cx,cy:geometry.cy,radius:geometry.radius,startAngle:geometry.startAngle,endAngle:geometry.endAngle,sweep:geometry.sweep??1,startTime:timelineTime,duration:timelineDuration,direction:1});
+    if(!el.dataset.motionSpeed)el.dataset.motionSpeed=JSON.stringify({leadingMultiplier:Number($("curve-leading-speed")?.value)||1.5,trailingMultiplier:Number($("curve-trailing-speed")?.value)||.55,leadingEasing:"linear",trailingEasing:"linear"});
+    el.dataset.animation="elastic-arc";return true;
+  }
+  function syncCurveMotionControls(){
+    const card=$("curve-motion-controls");if(!card)return;
+    const geometry=selected&&selectedShapes.length===1?readLiveGeometry(selected):null,show=geometry?.kind==="curve";
+    card.hidden=!show;if(!show)return;
+    const speed=readTrackData(selected,"motionSpeed")||{},leading=$("curve-leading-speed"),trailing=$("curve-trailing-speed");
+    if(leading)leading.value=String(speed.leadingMultiplier??1.5);if(trailing)trailing.value=String(speed.trailingMultiplier??.55);
+    $("curve-leading-speed-value").textContent=Number(leading?.value||1.5).toFixed(2)+"×";
+    $("curve-trailing-speed-value").textContent=Number(trailing?.value||.55).toFixed(2)+"×";
+    const active=selected.dataset.animation==="elastic-arc"&&!!selected.dataset.motionPath;
+    if(leading)leading.disabled=!active;if(trailing)trailing.disabled=!active;
+    $("apply-elastic-arc").textContent=active?"Reset arc motion":"Apply elastic arc";
+  }
+  function applyMotionTracks(el,time){
+    if(el?.dataset?.animation!=="elastic-arc")return;
+    const engine=window.LiveIconAnimation,path=readTrackData(el,"motionPath"),speed=readTrackData(el,"motionSpeed");
+    if(!engine||!path||!speed)return;
+    const geometry=engine.evaluateCurveEndpoints(path,speed,time);if(geometry)updateGeometryPath(el,geometry);
+  }
   function syncOutputs(){$("stroke-width-value").textContent=controls.strokeWidth.value;$("duration-value").textContent=Number(controls.duration.value).toFixed(2).replace(/0+$/,"").replace(/\.$/,"")+"s";$("delay-value").textContent=Number(controls.delay.value)+"s";$("intensity-value").textContent=controls.intensity.value;}
   function selectShapes(elements,primary=elements[0]||null){
     selectedShapes=[...new Set(elements)].filter(el=>shapes.includes(el));
@@ -364,13 +392,14 @@
       setValue(controls.stroke,selected.getAttribute("stroke")==="none"?"#ffffff":selected.getAttribute("stroke")||"#ffffff");
       controls.strokeWidth.value=selected.getAttribute("stroke-width")||3;
       ["animation","duration","delay","intensity","easing","repeat","direction"].forEach(k=>{if(selected.dataset[k]!==undefined)controls[k].value=selected.dataset[k];});
+      if(selected.dataset.animation===undefined)controls.animation.value="none";
       $("object-name").value=selected.dataset.name||"";syncOutputs();
     }else $("selected-name").textContent="Shape selected";
-    renderTracks();renderTimeline();
+    syncCurveMotionControls();renderTracks();renderTimeline();
   }
   function selectShape(el){selectShapes(el?[el]:[],el);}
   function toggleShapeSelection(el){const next=selectedShapes.includes(el)?selectedShapes.filter(item=>item!==el):[...selectedShapes,el];selectShapes(next,el);return next.includes(el);}
-  function applyAnimation(el){["pulse","float","rotate","bounce","shake","fade","swing","draw"].forEach(a=>el.classList.remove("anim-"+a));const a=el.dataset.animation||"none";el.style.animation="none";if(a==="none")return;el.classList.add("anim-"+a);el.style.animationName="live-"+a;el.style.animationDuration=(el.dataset.duration||2)+"s";el.style.animationDelay=(el.dataset.delay||0)+"s";el.style.animationTimingFunction=el.dataset.easing||"ease-in-out";el.style.animationIterationCount=el.dataset.repeat||"infinite";el.style.animationDirection=el.dataset.direction||"normal";el.style.animationPlayState=previewing?"running":"paused";el.style.setProperty("--anim-distance",(el.dataset.intensity||12)+"px");el.style.setProperty("--anim-distance-negative","-"+(el.dataset.intensity||12)+"px");el.style.setProperty("--anim-angle",(el.dataset.intensity||12)+"deg");el.style.setProperty("--anim-angle-negative","-"+(el.dataset.intensity||12)+"deg");if(a==="draw"){try{el.style.setProperty("--draw-length",String(el.getTotalLength()));}catch{el.style.setProperty("--draw-length","1000");}}}
+  function applyAnimation(el){["pulse","float","rotate","bounce","shake","fade","swing","draw"].forEach(a=>el.classList.remove("anim-"+a));const a=el.dataset.animation||"none";el.style.animation="none";if(a==="none"||a==="elastic-arc")return;el.classList.add("anim-"+a);el.style.animationName="live-"+a;el.style.animationDuration=(el.dataset.duration||2)+"s";el.style.animationDelay=(el.dataset.delay||0)+"s";el.style.animationTimingFunction=el.dataset.easing||"ease-in-out";el.style.animationIterationCount=el.dataset.repeat||"infinite";el.style.animationDirection=el.dataset.direction||"normal";el.style.animationPlayState=previewing?"running":"paused";el.style.setProperty("--anim-distance",(el.dataset.intensity||12)+"px");el.style.setProperty("--anim-distance-negative","-"+(el.dataset.intensity||12)+"px");el.style.setProperty("--anim-angle",(el.dataset.intensity||12)+"deg");el.style.setProperty("--anim-angle-negative","-"+(el.dataset.intensity||12)+"deg");if(a==="draw"){try{el.style.setProperty("--draw-length",String(el.getTotalLength()));}catch{el.style.setProperty("--draw-length","1000");}}}
   function applyProperties(changedControl){
     if(!selected)return;snapshot();
     const targets=selectedShapes.length?selectedShapes:[selected];
@@ -382,12 +411,15 @@
       if(changedControl===controls.strokeWidth)el.setAttribute("stroke-width",controls.strokeWidth.value);
       if(animationControls.some(k=>controls[k]===changedControl)){
         animationControls.forEach(k=>el.dataset[k]=controls[k].value);
+        if(changedControl===controls.animation&&controls.animation.value==="elastic-arc"&&!configureElasticArc(el)){
+          el.dataset.animation="none";controls.animation.value="none";$("editor-status").textContent="Elastic Arc works with circular curve shapes only.";
+        }
         applyAnimation(el);
       }
     });
     selected.dataset.name=$("object-name").value.trim()||selected.dataset.name;
     $("selected-name").textContent=selectedShapes.length>1?selectedShapes.length+" objects selected · "+selected.dataset.name:selected.dataset.name;
-    recordKeyframe(selected);renderTracks();$("editor-status").textContent="Unsaved changes";
+    recordKeyframe(selected);syncCurveMotionControls();renderTracks();$("editor-status").textContent="Unsaved changes";
   }
   function readKeyframes(el){try{const v=JSON.parse(el.getAttribute("data-keyframes")||"[]");return Array.isArray(v)?v.sort((a,b)=>a.time-b.time):[];}catch{return[];}}
   function recordKeyframe(el){
@@ -435,13 +467,13 @@
     Object.entries(attrs).forEach(([k,v])=>{if(v!==undefined)el.setAttribute(k,v);});if(geometry)updateGeometryPath(el,geometry);
   }
   function renderTimelineAt(time){
-    shapes.forEach(el=>{applyKeyframesToElement(el,time);const createdAt=Number(el.dataset.timelineCreatedAt)||0;if(time+0.001<createdAt)el.setAttribute("data-timeline-hidden","true");else el.removeAttribute("data-timeline-hidden");});
+    shapes.forEach(el=>{applyKeyframesToElement(el,time);applyMotionTracks(el,time);const createdAt=Number(el.dataset.timelineCreatedAt)||0;if(time+0.001<createdAt)el.setAttribute("data-timeline-hidden","true");else el.removeAttribute("data-timeline-hidden");});
     timelinePreviewLayer.replaceChildren();
     timelineArchives.forEach(record=>{
       if(shapes.some(el=>el.dataset.timelineId===record.id))return;
       if(time+0.001<record.createdAt||time+0.001>=record.deletedAt)return;
       const clone=record.element.cloneNode(true);clone.classList.remove("selected");clone.removeAttribute("data-timeline-hidden");clone.style.pointerEvents="none";
-      applyKeyframesToElement(clone,time);timelinePreviewLayer.append(clone);
+      applyKeyframesToElement(clone,time);applyMotionTracks(clone,time);timelinePreviewLayer.append(clone);
     });
     if(selected)selectShape(selected);drawSelectionHandles();
   }
@@ -855,6 +887,22 @@
   canvas.addEventListener("pointerup",finish);canvas.addEventListener("pointercancel",finish);
   ["safe-area-toggle","guidelines-toggle","grid-point-toggle"].forEach(id=>$(id).addEventListener("change",drawGuides));drawGuides();
   $("delete-button").addEventListener("click",deleteSelectedShapes);
+  $("apply-elastic-arc")?.addEventListener("click",()=>{
+    if(!selected||selectedShapes.length!==1)return;snapshot();
+    if(!configureElasticArc(selected))return;
+    controls.animation.value="elastic-arc";applyAnimation(selected);recordKeyframe(selected);applyMotionTracks(selected,timelineTime);
+    syncCurveMotionControls();renderTracks();$("editor-status").textContent="Elastic arc motion applied";
+  });
+  function updateElasticSpeed(which,value){
+    if(!selected||selectedShapes.length!==1||readLiveGeometry(selected)?.kind!=="curve")return;
+    if(selected.dataset.animation!=="elastic-arc"&&!configureElasticArc(selected))return;
+    const speed=readTrackData(selected,"motionSpeed")||{leadingMultiplier:1.5,trailingMultiplier:.55,leadingEasing:"linear",trailingEasing:"linear"};
+    speed[which]=Math.max(.05,Math.min(6,Number(value)||.05));selected.dataset.motionSpeed=JSON.stringify(speed);
+    controls.animation.value="elastic-arc";applyAnimation(selected);recordKeyframe(selected);renderTimelineAt(timelineTime);syncCurveMotionControls();
+    $("editor-status").textContent="Curve handle speed updated";
+  }
+  $("curve-leading-speed")?.addEventListener("change",e=>{snapshot();updateElasticSpeed("leadingMultiplier",e.target.value);});
+  $("curve-trailing-speed")?.addEventListener("change",e=>{snapshot();updateElasticSpeed("trailingMultiplier",e.target.value);});
   $("clear-button").addEventListener("click",()=>{snapshot();shapes.splice(0).forEach(s=>{archiveTimelineShape(s);s.remove();});selectShape(null);updateCount();renderTracks();renderTimelineAt(timelineTime);$("editor-status").textContent="Canvas cleared";});
   $("fit-button").addEventListener("click",()=>{resetView();$("editor-status").textContent="View reset";});
   $("preview-button").addEventListener("click",()=>{previewing=!previewing;shapes.forEach(el=>el.style.animationPlayState=previewing?"running":"paused");$("preview-button").textContent=previewing?"Ⅱ Pause":"▶ Preview";});
