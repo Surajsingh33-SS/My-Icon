@@ -766,7 +766,7 @@
     );
     const homeProjectGrid = document.getElementById("home-project-grid");
     const homeViewToggleBtns = document.querySelectorAll(".home-view-toggle button");
-    const homeTabs = document.querySelectorAll(".home-nav-option");
+    const homeTabs = document.querySelectorAll(".home-nav-option[data-tab]");
     const tabCountAll = document.getElementById("tab-count-all");
     const tabCountFav = document.getElementById("tab-count-fav");
     const sidebarProjectsCount = document.getElementById("sidebar-projects-count");
@@ -1062,8 +1062,11 @@
         gallery: document.getElementById("home-view-gallery"),
         "icon-library": document.getElementById("home-view-icon-library"),
         projects: document.getElementById("home-view-projects"),
-        settings: document.getElementById("home-view-settings")
+        settings: document.getElementById("home-view-settings"),
+        "live-icons": document.getElementById("home-view-live-icons")
     };
+    const liveIconsNavButton = document.querySelector('[data-home-family="live-icons"]');
+    liveIconsNavButton?.addEventListener("click", () => switchHomeView("live-icons"));
     const managementTableContainer = document.getElementById("management-table-container");
     const managerNewIconBtn = document.getElementById("manager-new-icon-btn");
     const finishedProjectGrid = document.getElementById("finished-project-grid");
@@ -13694,7 +13697,8 @@ function getSelectedFinishCategories() {
     });
 
     function switchHomeView(viewName) {
-    sidebarOptions.forEach(opt => {
+        liveIconsNavButton?.classList.toggle("active", viewName === "live-icons");
+        sidebarOptions.forEach(opt => {
             opt.classList.toggle("active", opt.dataset.homeView === viewName);
         });
 
