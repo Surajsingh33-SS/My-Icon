@@ -43,6 +43,7 @@ A curve keeps a stable centre and radius. Its two endpoint angles are independen
 - [x] Interpolate curve geometry as geometry, not as unrelated SVG path numbers.
 - [x] Use a short adjustable timeline by default.
 - [ ] Persist the archive when a project is saved/reopened.
+- [x] Show active object tracks and deleted-object history in one track list.
 
 ### Phase 2 — Independent track engine
 - [ ] Introduce a versioned per-object animation model.
@@ -52,8 +53,9 @@ A curve keeps a stable centre and radius. Its two endpoint angles are independen
 
 ### Phase 3 — Easy animation authoring
 - [ ] Stroke reveal with per-object start time and draw duration.
-- [ ] Independent curve endpoint paths and speed profiles.
-- [ ] Elastic loading-arc preset, editable after applying.
+- [x] Independent curve endpoint paths and speed profiles for the elastic-arc preset.
+- [x] Editable leading/trailing speed controls for the elastic-arc preset.
+- [ ] Add arbitrary custom path editing and keyframed speed profiles.
 - [ ] One-click pulse, spin, draw, bounce and morph presets.
 - [ ] Stagger selected objects and align animation starts/ends.
 
