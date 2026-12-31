@@ -367,17 +367,123 @@
     if(["draw","alarm-ring","coin-flip"].includes(oldPreset))return{version:1,repeat:el.dataset.repeat||"infinite",steps:[{type:oldPreset,duration:Number(el.dataset.duration)||1,easing:el.dataset.easing||"ease-in-out",amount:Number(el.dataset.intensity)||12}]};
     return{version:1,repeat:"infinite",steps:[]};
   }
+  function commitMotionRecipe(recipe,statusText="Motion recipe updated"){
+    if(!selected||selectedShapes.length!==1)return;
+    snapshot();
+    const normalized=window.LiveIconAnimation?.normalizeRecipe(recipe)||recipe;
+    selected.dataset.motionRecipe=JSON.stringify(normalized);
+    delete selected.dataset.sequenceActions;
+    syncRecipeControls();applyAnimation(selected);$("editor-status").textContent=statusText;
+  }
+  function editMotionRecipeStep(index,patch){
+    if(!selected||selectedShapes.length!==1)return;
+    const recipe=readMotionRecipe(selected);
+    if(!recipe.steps[index])return;
+    recipe.steps[index]={...recipe.steps[index],...patch};
+    commitMotionRecipe(recipe,"Animation step updated");
+  }
+  function reorderMotionRecipeStep(from,to){
+    if(!selected||selectedShapes.length!==1)return;
+    const recipe=readMotionRecipe(selected);
+    recipe.steps=window.LiveIconAnimation?.moveStep(recipe.steps,from,to)||recipe.steps;
+    commitMotionRecipe(recipe,"Animation order updated");
+  }
   function syncRecipeControls(){
-    const panel=$("sequence-action-controls"),list=$("sequence-action-list");if(!panel||!list)return;
-    const show=!!selected&&selectedShapes.length===1;panel.hidden=!show;if(!show)return;
-    const recipe=readMotionRecipe(selected),repeat=$("recipe-repeat");if(repeat)repeat.value=String(recipe.repeat||"infinite");list.replaceChildren();
-    if(!recipe.steps.length){list.textContent="No steps yet. Add an effect to build this object's motion recipe.";return;}
+    const panel=$("sequence-action-controls"),list=$("sequence-action-list");
+    if(!panel||!list)return;
+    const show=!!selected&&selectedShapes.length===1;
+    panel.hidden=!show;
+    if(!show)return;
+    const recipe=readMotionRecipe(selected),repeat=$("recipe-repeat");
+    if(repeat)repeat.value=String(recipe.repeat||"infinite");
+    list.replaceChildren();
+    if(!recipe.steps.length){
+      const empty=document.createElement("p");
+      empty.className="recipe-empty";
+      empty.textContent="No steps yet. Add an effect to build this object's motion recipe.";
+      list.append(empty);
+      return;
+    }
+    const makeAction=(label,title,handler,disabled=false)=>{
+      const button=document.createElement("button");
+      button.type="button";button.className="recipe-icon-button";
+      button.textContent=label;button.title=title;button.setAttribute("aria-label",title);
+      button.disabled=disabled;button.addEventListener("click",handler);return button;
+    };
     recipe.steps.forEach((step,index)=>{
-      const row=document.createElement("div"),name=document.createElement("strong"),meta=document.createElement("span"),remove=document.createElement("button");
-      row.className="sequence-action-item";name.textContent=(index+1)+". "+step.type.replace(/-/g," ").replace(/\b\w/g,c=>c.toUpperCase());meta.textContent=Number(step.duration).toFixed(1)+"s";
-      remove.type="button";remove.className="recipe-step-remove";remove.textContent="×";remove.setAttribute("aria-label","Remove "+step.type+" step");
-      remove.addEventListener("click",()=>{if(!selected||selectedShapes.length!==1)return;snapshot();const next=readMotionRecipe(selected);next.steps.splice(index,1);if(next.steps.length)selected.dataset.motionRecipe=JSON.stringify(next);else delete selected.dataset.motionRecipe;delete selected.dataset.sequenceActions;syncRecipeControls();applyAnimation(selected);$("editor-status").textContent="Animation step removed";});
-      row.append(name,meta,remove);list.append(row);
+      const row=document.createElement("article");
+      row.className="recipe-step"+(step.enabled===false?" is-disabled":"");
+      row.draggable=true;row.dataset.stepIndex=String(index);
+      row.addEventListener("dragstart",event=>{
+        event.dataTransfer.effectAllowed="move";
+        event.dataTransfer.setData("text/plain",String(index));
+        row.classList.add("is-dragging");
+      });
+      row.addEventListener("dragend",()=>row.classList.remove("is-dragging"));
+      row.addEventListener("dragover",event=>{event.preventDefault();event.dataTransfer.dropEffect="move";});
+      row.addEventListener("drop",event=>{
+        event.preventDefault();
+        const from=Number(event.dataTransfer.getData("text/plain"));
+        if(Number.isInteger(from)&&from!==index)reorderMotionRecipeStep(from,index);
+      });
+
+      const heading=document.createElement("div");heading.className="recipe-step-heading";
+      const stepName=document.createElement("strong");
+      stepName.textContent=(index+1)+". "+step.type.replace(/-/g," ").replace(/\b\w/g,char=>char.toUpperCase());
+      const drag=document.createElement("span");drag.className="recipe-drag-handle";drag.textContent="⠿";
+      drag.title="Drag to reorder";drag.setAttribute("aria-hidden","true");
+      const enabledLabel=document.createElement("label");enabledLabel.className="recipe-enabled";
+      const enabled=document.createElement("input");enabled.type="checkbox";enabled.checked=step.enabled!==false;
+      enabled.setAttribute("aria-label","Enable step "+(index+1));
+      enabled.addEventListener("change",()=>editMotionRecipeStep(index,{enabled:enabled.checked}));
+      const enabledText=document.createElement("span");enabledText.textContent="On";
+      enabledLabel.append(enabled,enabledText);heading.append(drag,stepName,enabledLabel);
+
+      const settings=document.createElement("div");settings.className="recipe-step-settings";
+      const durationLabel=document.createElement("label");durationLabel.textContent="Duration";
+      const duration=document.createElement("input");duration.type="number";duration.min="0.05";duration.max="60";duration.step="0.05";duration.value=String(step.duration);
+      duration.setAttribute("aria-label","Step "+(index+1)+" duration in seconds");
+      durationLabel.append(duration);
+      duration.addEventListener("change",()=>editMotionRecipeStep(index,{duration:Math.max(.05,Math.min(60,Number(duration.value)||.05))}));
+
+      const easingLabel=document.createElement("label");easingLabel.textContent="Easing";
+      const easing=document.createElement("select");easing.setAttribute("aria-label","Step "+(index+1)+" easing");
+      [["linear","Linear"],["ease-in","Ease in"],["ease-out","Ease out"],["ease-in-out","Ease in/out"]].forEach(([value,text])=>{
+        const option=document.createElement("option");option.value=value;option.textContent=text;easing.append(option);
+      });
+      easing.value=step.easing||"ease-in-out";easingLabel.append(easing);
+      easing.addEventListener("change",()=>editMotionRecipeStep(index,{easing:easing.value}));
+      settings.append(durationLabel,easingLabel);
+
+      if(["recoil","alarm-ring"].includes(step.type)){
+        const amountLabel=document.createElement("label");amountLabel.textContent="Intensity";
+        const amount=document.createElement("input");amount.type="number";amount.min="0";amount.max="100";amount.step="1";amount.value=String(step.amount??12);
+        amount.setAttribute("aria-label","Step "+(index+1)+" intensity");
+        amountLabel.append(amount);amount.addEventListener("change",()=>editMotionRecipeStep(index,{amount:Math.max(0,Math.min(100,Number(amount.value)||0))}));
+        settings.append(amountLabel);
+      }
+
+      const actions=document.createElement("div");actions.className="recipe-step-actions";
+      actions.append(
+        makeAction("▶","Preview step "+(index+1),()=>{
+          const current=readMotionRecipe(selected);
+          window.LiveIconAnimation?.previewStep(selected,current,index);
+          $("editor-status").textContent="Previewing step "+(index+1);
+        }),
+        makeAction("↑","Move step "+(index+1)+" up",()=>reorderMotionRecipeStep(index,index-1),index===0),
+        makeAction("↓","Move step "+(index+1)+" down",()=>reorderMotionRecipeStep(index,index+1),index===recipe.steps.length-1),
+        makeAction("⧉","Duplicate step "+(index+1),()=>{
+          const current=readMotionRecipe(selected);
+          current.steps=window.LiveIconAnimation?.duplicateStep(current.steps,index)||current.steps;
+          commitMotionRecipe(current,"Animation step duplicated");
+        }),
+        makeAction("×","Remove step "+(index+1),()=>{
+          const current=readMotionRecipe(selected);
+          current.steps.splice(index,1);
+          commitMotionRecipe(current,"Animation step removed");
+        })
+      );
+      row.append(heading,settings,actions);list.append(row);
     });
   }
   function selectShape(el){selectShapes(el?[el]:[],el);}
