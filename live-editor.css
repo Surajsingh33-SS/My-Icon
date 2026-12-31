@@ -96,3 +96,13 @@ button{color:inherit}
 .anim-bounce,.anim-shake,.anim-fade,.anim-swing{transform-box:fill-box;transform-origin:center}
 .anim-bounce{animation-name:live-bounce}.anim-shake{animation-name:live-shake}.anim-fade{animation-name:live-fade}.anim-swing{animation-name:live-swing}
 .anim-draw{stroke-dasharray:var(--draw-length,1000);stroke-dashoffset:var(--draw-length,1000);animation-name:live-draw}
+
+/* Drawing and inspector refinements */
+.text-control{width:100%;min-height:32px;padding:7px 9px;border:1px solid var(--border-default);border-radius:var(--radius-sm);background:var(--bg-input);color:var(--text-primary);font-size:11px}
+.text-control:focus,.control-section select:focus{outline:1px solid var(--accent);border-color:var(--accent)}
+.tool[data-tool="pen"]{font-size:24px}
+.canvas-frame svg [data-shape].selected{filter:drop-shadow(0 0 2px #ff0077);stroke-dasharray:4 2}
+.canvas-frame svg [data-shape]{vector-effect:non-scaling-stroke}
+@keyframes live-bounce{0%,100%{transform:translateY(0)}45%{transform:translateY(calc(var(--anim-distance,12px)*-1))}}
+@keyframes live-shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(calc(var(--anim-distance,12px)*-1))}40%,80%{transform:translateX(var(--anim-distance,12px))}}
+@keyframes live-swing{0%,100%{transform:rotate(0)}25%{transform:rotate(calc(var(--anim-angle,12deg)*-1))}75%{transform:rotate(var(--anim-angle,12deg))}}
