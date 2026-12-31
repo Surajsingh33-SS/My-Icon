@@ -13707,10 +13707,17 @@ function getSelectedFinishCategories() {
         const isLiveIconsView = viewName === "live-icons";
         liveIconsToggleButton?.classList.toggle("active", isLiveIconsView);
         liveIconsToggleButton?.setAttribute("aria-pressed", String(isLiveIconsView));
-        liveIconsToggleButton?.setAttribute(
-            "aria-label",
-            isLiveIconsView ? "Switch to Normal Icons" : "Switch to Live Icons"
-        );
+        if (liveIconsToggleButton) {
+            liveIconsToggleButton.textContent = isLiveIconsView ? "Static" : "Live";
+            liveIconsToggleButton.setAttribute(
+                "aria-label",
+                isLiveIconsView ? "Switch to Static Icons" : "Switch to Live Icons"
+            );
+            liveIconsToggleButton.setAttribute(
+                "title",
+                isLiveIconsView ? "Switch to Static Icons" : "Switch to Live Icons"
+            );
+        }
         sidebarOptions.forEach(opt => {
             opt.classList.toggle("active", opt.dataset.homeView === viewName);
         });
