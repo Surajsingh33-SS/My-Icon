@@ -334,6 +334,7 @@
     return true;
   }
   function applyDrawingTrack(el,time){
+    if(el?.dataset?.drawingEnabled==="false")return;
     const path=readTrackData(el,"drawingPath"),speed=readTrackData(el,"drawingSpeed");
     if(!path||!speed||typeof el.getTotalLength!=="function")return;
     const progress=window.LiveIconAnimation?.evaluateDrawingProgress(path,speed,time);
@@ -436,6 +437,7 @@
         if(changedControl===controls.animation&&controls.animation.value==="elastic-arc"&&!configureElasticArc(el)){
           el.dataset.animation="none";controls.animation.value="none";$("editor-status").textContent="Elastic Arc works with circular curve shapes only.";
         }
+        if(changedControl===controls.animation)el.dataset.drawingEnabled=controls.animation.value==="draw"?"true":"false";
         if(controls.animation.value==="draw")configureDrawingReveal(el);
         if(el.dataset.animation==="elastic-arc"){
           const speed=readTrackData(el,"motionSpeed")||{leadingMultiplier:1.5,trailingMultiplier:.55,leadingEasing:"linear",trailingEasing:"linear"};
@@ -681,6 +683,9 @@
     if(!copiedShapes.length)return;snapshot();
     const pasted=copiedShapes.map(source=>{
       const clone=source.cloneNode(true);clone.classList.remove("selected");clone.removeAttribute("data-keyframes");clone.removeAttribute("data-timeline-hidden");
+      const drawingPath=readTrackData(clone,"drawingPath"),motionPath=readTrackData(clone,"motionPath");
+      if(drawingPath){drawingPath.startTime=timelineTime+(Number(clone.dataset.delay)||0);clone.dataset.drawingPath=JSON.stringify(drawingPath);}
+      if(motionPath){motionPath.startTime=timelineTime+(Number(clone.dataset.delay)||0);clone.dataset.motionPath=JSON.stringify(motionPath);}
       register(clone,(source.dataset.name||"Object")+" copy "+(++sequence));layer.append(clone);
       applyTranslatedSnapshot(snapshotShape(clone),UNIT_SCALE,UNIT_SCALE);recordKeyframe(clone);return clone;
     });
