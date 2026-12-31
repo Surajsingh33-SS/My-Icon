@@ -94,7 +94,7 @@ button{color:inherit}
 @keyframes live-swing{0%,100%{transform:rotate(0)}25%{transform:rotate(calc(var(--anim-intensity,12)*-1deg))}75%{transform:rotate(var(--anim-intensity,12deg))}}
 @keyframes live-draw{to{stroke-dashoffset:0}}
 .anim-bounce,.anim-shake,.anim-fade,.anim-swing{transform-box:fill-box;transform-origin:center}
-.anim-bounce{animation-name:live-bounce}.anim-shake{animation-name:live-shake}.anim-fade{animation-name:live-fade}.anim-swing{animation-name:live-swing}
+.anim-bounce{animation-name:live-bounce}.anim-shake{animation-name:live-shake}.anim-fade{animation-name:live-fade}.anim-swing{animation-name:live-swing;transform-origin:top center}
 .anim-draw{stroke-dasharray:var(--draw-length,1000);stroke-dashoffset:var(--draw-length,1000);animation-name:live-draw}
 
 /* Drawing and inspector refinements */
@@ -103,9 +103,9 @@ button{color:inherit}
 .tool[data-tool="pen"]{font-size:24px}
 .canvas-frame svg [data-shape].selected{filter:drop-shadow(0 0 2px #ff0077);stroke-dasharray:4 2}
 .canvas-frame svg [data-shape]{vector-effect:non-scaling-stroke}
-@keyframes live-bounce{0%,100%{transform:translateY(0)}45%{transform:translateY(calc(var(--anim-distance,12px)*-1))}}
-@keyframes live-shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(calc(var(--anim-distance,12px)*-1))}40%,80%{transform:translateX(var(--anim-distance,12px))}}
-@keyframes live-swing{0%,100%{transform:rotate(0)}25%{transform:rotate(calc(var(--anim-angle,12deg)*-1))}75%{transform:rotate(var(--anim-angle,12deg))}}
+@keyframes live-bounce{0%,100%{transform:translateY(0)}45%{transform:translateY(var(--anim-distance-negative,-12px))}}
+@keyframes live-shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(var(--anim-distance-negative,-12px))}40%,80%{transform:translateX(var(--anim-distance,12px))}}
+@keyframes live-swing{0%,100%{transform:rotate(0)}25%{transform:rotate(var(--anim-angle-negative,-12deg))}75%{transform:rotate(var(--anim-angle,12deg))}}
 
 /* Stroke-preview tool cards and editable shape inspector (Live Editor only). */
 .tool-list .tool{gap:7px;min-height:76px}
@@ -169,3 +169,6 @@ button{color:inherit}
 
 /* The SVG grid scales with canvas zoom; disable the old fixed CSS grid underneath it. */
 .canvas-frame{background-image:none}
+
+/* Context-sensitive Live Editor inspector fields. */
+.object-inspector{display:block}.inspector-field{display:grid;grid-template-columns:1fr 88px;align-items:center;gap:9px 10px;margin:0 0 9px}.inspector-field label{color:var(--text-secondary);font-size:11px;font-weight:600}.inspector-field input{width:100%;min-width:0;min-height:31px;padding:5px 7px;border:1px solid var(--border-default);border-radius:var(--radius-sm);background:var(--bg-input);color:var(--text-primary);font:11px var(--font-mono)}.inspector-field input:disabled{opacity:.45}
