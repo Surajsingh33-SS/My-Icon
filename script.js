@@ -14287,6 +14287,15 @@ if (finishCategoryManuallyChanged) {
     });
 
     homeButton?.addEventListener("click", () => {
+        // The shared topbar Editor/Gallery toggle opens the editor for the
+        // currently selected icon family without changing the Static Editor.
+        if (homeScreen?.classList.contains("show")) {
+            const liveIconsView = document.getElementById("home-view-live-icons");
+            if (liveIconsView?.classList.contains("active")) {
+                window.location.href = "live-editor.html";
+                return;
+            }
+        }
         homeScreen.classList.toggle("show");
         updateHomeButtonLabel();
         if (homeScreen.classList.contains("show")) {
