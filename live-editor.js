@@ -5,6 +5,8 @@
   const controls={fill:$("fill-color"),stroke:$("stroke-color"),strokeWidth:$("stroke-width"),animation:$("animation"),duration:$("duration"),delay:$("delay"),intensity:$("intensity"),easing:$("easing"),repeat:$("repeat"),direction:$("direction")};
   const inspector={sides:$("polygon-sides"),width:$("shape-width"),height:$("shape-height")};
   const shapes=[]; let tool="line",selected=null,drawing=null,start=null,sequence=0,paintIndex=0,previewing=true,undoStack=[],redoStack=[];
+  const allowed=new Set(["g","path","rect","circle","ellipse","line","polyline","polygon"]);
+  const make=(tag,attrs={})=>{const el=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,String(v)));return el;};
   const guides=make("g",{id:"editor-guides","pointer-events":"none"});
   const selectionUI=make("g",{id:"selection-handles","pointer-events":"all"});
   canvas.append(guides,selectionUI);
@@ -51,8 +53,6 @@
   function strokeAttrs(){
     return {fill:"none",stroke:nextNeonStroke(),"stroke-width":controls.strokeWidth.value,"stroke-linecap":"round","stroke-linejoin":"round"};
   }
-  const allowed=new Set(["g","path","rect","circle","ellipse","line","polyline","polygon"]);
-  const make=(tag,attrs={})=>{const el=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,String(v)));return el;};
   const point=e=>{const p=canvas.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const m=canvas.getScreenCTM();return m?p.matrixTransform(m.inverse()):{x:0,y:0};};
   const topShape=node=>{let n=node;while(n&&n.parentNode!==layer)n=n.parentNode;return n&&n!==layer&&n.hasAttribute("data-shape")?n:null;};
   const snapshot=()=>{undoStack.push(layer.innerHTML);if(undoStack.length>60)undoStack.shift();redoStack=[];};
