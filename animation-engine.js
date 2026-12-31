@@ -4,17 +4,17 @@ const ALLOWED=new Set(["draw","spin","recoil","pulse","alarm-ring","coin-flip"])
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,Number(v)||0));
 function normalizeRecipe(value){
  const source=Array.isArray(value)?{steps:value}:value&&typeof value==="object"?value:{};
- const steps=(Array.isArray(source.steps)?source.steps:[]).filter(s=>s&&ALLOWED.has(s.type)).map(s=>({type:s.type,duration:clamp(s.duration,.05,60)||1,easing:EASINGS.has(s.easing)?s.easing:"ease-in-out",amount:clamp(s.amount??12,0,100)}));
+ const steps=(Array.isArray(source.steps)?source.steps:[]).filter(s=>s&&ALLOWED.has(s.type)).map(s=>({type:s.type,duration:clamp(s.duration,.05,60)||1,easing:EASINGS.has(s.easing)?s.easing:"ease-in-out",amount:clamp(s.amount??12,0,100),enabled:s.enabled!==false}));
  const repeat=source.repeat==="infinite"?"infinite":String(Math.max(1,Math.min(20,Math.round(Number(source.repeat)||1))));
  return{version:1,repeat,steps};
 }
 function appendStep(steps,type,duration,options={}){
  if(!ALLOWED.has(type))throw new TypeError("Unsupported motion effect: "+type);
- const next=normalizeRecipe({steps}).steps;next.push({type,duration:clamp(duration,.05,60)||1,easing:EASINGS.has(options.easing)?options.easing:"ease-in-out",amount:clamp(options.amount??12,0,100)});return next;
+ const next=normalizeRecipe({steps}).steps;next.push({type,duration:clamp(duration,.05,60)||1,easing:EASINGS.has(options.easing)?options.easing:"ease-in-out",amount:clamp(options.amount??12,0,100),enabled:true});return next;
 }
 function compileRecipe(value){
  const recipe=normalizeRecipe(value);let cursor=0;
- const steps=recipe.steps.map(step=>{const startMs=cursor,durationMs=Math.max(50,step.duration*1000);cursor+=durationMs;return{...step,startMs,endMs:cursor,durationMs};});
+ const steps=recipe.steps.filter(step=>step.enabled).map(step=>{const startMs=cursor,durationMs=Math.max(50,step.duration*1000);cursor+=durationMs;return{...step,startMs,endMs:cursor,durationMs};});
  return{version:1,repeat:recipe.repeat,iterations:recipe.repeat==="infinite"?Infinity:Number(recipe.repeat),steps,totalMs:cursor};
 }
 function transformValue(base,state){const prefix=base&&base!=="none"?base+" ":"";return prefix+"translate("+state.x+"px,"+state.y+"px) rotate("+state.rotation+"deg) scale("+state.scaleX+","+state.scaleY+")";}
@@ -53,6 +53,21 @@ function play(element,value){
  }
  const record={animations,restore};active.set(element,record);animations.forEach(a=>a.play());return record;
 }
+function moveStep(steps,from,to){
+ const next=normalizeRecipe({steps}).steps;
+ if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||from>=next.length||to<0||to>=next.length)return next;
+ const [step]=next.splice(from,1);next.splice(to,0,step);return next;
+}
+function duplicateStep(steps,index){
+ const next=normalizeRecipe({steps}).steps;
+ if(!Number.isInteger(index)||index<0||index>=next.length)return next;
+ next.splice(index+1,0,{...next[index]});return next;
+}
+function previewStep(element,value,index){
+ const recipe=normalizeRecipe(value),step=recipe.steps[index];
+ if(!step)return null;
+ return play(element,{version:1,repeat:"1",steps:[{...step,enabled:true}]});
+}
 function pauseAll(){active.forEach(r=>r.animations.forEach(a=>{try{a.pause();}catch{}}));}
 function resume(element,value){
  const record=active.get(element);
@@ -79,5 +94,5 @@ function appendSvgAnimations(element,value){
   else if(s.type==="draw"&&typeof element.getTotalLength==="function"){try{const length=element.getTotalLength();if(Number.isFinite(length)&&length>0){element.setAttribute("stroke-dasharray",String(length));element.setAttribute("stroke-dashoffset",String(length));add("animate",{attributeName:"stroke-dashoffset",begin:"0s",dur,values:length+";"+length+";0;0",keyTimes:"0;"+start+";"+end+";1",keySplines:"0 0 1 1;"+spline+";0 0 1 1",calcMode:"spline",repeatCount:repeat,fill:"freeze"});}}catch{}}
  }
 }
-return Object.freeze({version:3,normalizeRecipe,appendStep,compileRecipe,play,stop,pauseAll,resume,resumeAll,appendSvgAnimations});
+return Object.freeze({version:4,normalizeRecipe,appendStep,moveStep,duplicateStep,previewStep,compileRecipe,play,stop,pauseAll,resume,resumeAll,appendSvgAnimations});
 });
