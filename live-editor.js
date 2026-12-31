@@ -36,6 +36,11 @@
     else if(type==="ellipse")el=make("ellipse",{...common,cx,cy,rx:60,ry:36});
     else if(type==="polygon")el=make("polygon",{...common,points:polygonPoints(cx,cy,50,50,5)}),el.dataset.sides="5";
     else if(type==="line")el=make("line",{...common,x1:cx-55,y1:cy+35,x2:cx+55,y2:cy-35});
+    else if(type==="curve")el=make("path",{...common,d:`M ${cx-60} ${cy} A 60 60 0 0 1 ${cx+60} ${cy}`});
+    else if(type==="bezier")el=make("path",{...common,d:`M ${cx-60} ${cy+25} C ${cx-30} ${cy-55} ${cx+30} ${cy-55} ${cx+60} ${cy+25}`});
+    else if(type==="ellipse-arc")el=make("path",{...common,d:`M ${cx-65} ${cy} A 65 38 0 0 1 ${cx+65} ${cy}`});
+    else if(type==="path")el=make("path",{...common,d:`M ${cx-55} ${cy+30} L ${cx-20} ${cy-30} L ${cx+15} ${cy+25} L ${cx+55} ${cy-35}`});
+    else if(type==="cutout")el=make("path",{...common,d:`M ${cx-45} ${cy} A 45 45 0 1 0 ${cx+45} ${cy} A 45 45 0 1 0 ${cx-45} ${cy} M ${cx-18} ${cy} A 18 18 0 1 1 ${cx+18} ${cy} A 18 18 0 1 1 ${cx-18} ${cy}`,"fill-rule":"evenodd"});
     else return;
     snapshot();layer.append(el);register(el,type[0].toUpperCase()+type.slice(1)+" "+(++sequence));selectShape(el);updateCount();$("editor-status").textContent="Shape placed";
   }
@@ -59,7 +64,7 @@
   const canvasFrame=document.querySelector(".canvas-frame");
   canvas.addEventListener("dragover",e=>{if(e.dataTransfer.types.includes("text/plain")){e.preventDefault();e.dataTransfer.dropEffect="copy";canvasFrame.classList.add("drag-over");}});
   canvas.addEventListener("dragleave",e=>{if(!canvas.contains(e.relatedTarget))canvasFrame.classList.remove("drag-over");});
-  canvas.addEventListener("drop",e=>{e.preventDefault();canvasFrame.classList.remove("drag-over");const type=e.dataTransfer.getData("text/plain");if(["rect","circle","ellipse","polygon","line"].includes(type)){createDroppedShape(type,point(e));setTool("line");}else if(["curve","bezier","ellipse-arc","path","cutout"].includes(type)){setTool(type);}});
+  canvas.addEventListener("drop",e=>{e.preventDefault();canvasFrame.classList.remove("drag-over");const type=e.dataTransfer.getData("text/plain");if(["rect","circle","ellipse","polygon","line","curve","bezier","ellipse-arc","path","cutout"].includes(type)){createDroppedShape(type,point(e));setTool(type);}});
   [inspector.sides,inspector.width,inspector.height].forEach(input=>input.addEventListener("change",updateGeometry));
   Object.values(controls).forEach(input=>input.addEventListener("input",()=>{syncOutputs();applyProperties();}));
   $("object-name").addEventListener("change",()=>{if(selected){selected.dataset.name=$("object-name").value.trim()||selected.dataset.name;$("selected-name").textContent=selected.dataset.name;renderTracks();}});
