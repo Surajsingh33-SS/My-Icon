@@ -504,7 +504,7 @@
         const suffix=d.action==="start"?"1":"2";
         selected.setAttribute("x"+suffix,p.x);
         selected.setAttribute("y"+suffix,p.y);
-      }else if(d.kind==="basic"){
+      }else if(d.kind==="basic"||d.kind==="polygon-corner"||d.kind==="polygon-side"){
         if(d.tag==="circle"||selected.tagName.toLowerCase()==="circle"){
           selected.setAttribute("r",Math.max(.2*UNIT_SCALE,Math.hypot(p.x-n("cx"),p.y-n("cy"))));
         }else if(selected.tagName.toLowerCase()==="ellipse"){
