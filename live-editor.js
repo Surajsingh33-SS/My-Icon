@@ -32,15 +32,14 @@
     if(!selected)return;
     let b;try{b=selected.getBBox()}catch{return}
     const tag=selected.tagName.toLowerCase();
-    const pad=tag==="line"?0:2,x=b.x-pad,y=b.y-pad,w=Math.max(1,b.width+pad*2),h=Math.max(1,b.height+pad*2);
     const addHandle=(cx,cy,name,color="#10131a")=>{
-      const hover=make("circle",{cx,cy,r:11,fill:"#64748b","pointer-events":"none",opacity:0});
-      const hit=make("circle",{cx,cy,r:18,fill:"transparent",stroke:"transparent","stroke-width":2,"pointer-events":"all","data-handle":name});
-      const visible=make("circle",{cx,cy,r:6.2,fill:color,stroke:"#ffffff","stroke-width":1.8,"pointer-events":"none"});
-      hit.addEventListener("pointerenter",()=>hover.setAttribute("opacity","0.55"));
-      hit.addEventListener("pointerleave",()=>hover.setAttribute("opacity","0"));
-      selectionUI.append(hover,visible,hit);
+      const hit=make("circle",{cx,cy,r:14,fill:"transparent","pointer-events":"all","data-handle":name});
+      const visible=make("circle",{cx,cy,r:3.1,fill:color,stroke:"#fff","stroke-width":1.1,"pointer-events":"none"});
+      hit.addEventListener("pointerenter",()=>visible.setAttribute("r","4.1"));
+      hit.addEventListener("pointerleave",()=>visible.setAttribute("r","3.1"));
+      selectionUI.append(hit,visible);
     };
+    const addGuide=(x1,y1,x2,y2)=>selectionUI.append(make("line",{x1,y1,x2,y2,stroke:"#f8fafc","stroke-width":.7,"stroke-dasharray":"2 2","pointer-events":"none",opacity:.8}));
     if(tag==="line"){
       addHandle(Number(selected.getAttribute("x1")),Number(selected.getAttribute("y1")),"line-start","#818CF8");
       addHandle(Number(selected.getAttribute("x2")),Number(selected.getAttribute("y2")),"line-end","#818CF8");
@@ -55,7 +54,37 @@
       addHandle(Number(selected.getAttribute("cx")),Number(selected.getAttribute("cy"))+Number(selected.getAttribute("ry")),"ellipse-ry","#10B981");
       return;
     }
-    selectionUI.append(make("rect",{x,y,width:w,height:h,fill:"none",stroke:"#64748b","stroke-width":1.1,"stroke-dasharray":"5 4","pointer-events":"none"}));
+    if(tag==="path"){
+      const d=selected.getAttribute("d")||"";
+      const nums=d.match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi)?.map(Number)||[];
+      const isCubic=/\bC\b/i.test(d)&&nums.length>=8;
+      const isArc=/\bA\b/i.test(d)&&nums.length>=7&&!/\bC\b/i.test(d);
+      if(isCubic){
+        const pts=[[nums[0],nums[1]],[nums[2],nums[3]],[nums[4],nums[5]],[nums[6],nums[7]]];
+        addGuide(...pts[0],...pts[1]);addGuide(...pts[3],...pts[2]);
+        addHandle(...pts[0],"bezier-start","#38bdf8");
+        addHandle(...pts[1],"bezier-control-1","#fbbf24");
+        addHandle(...pts[2],"bezier-control-2","#fbbf24");
+        addHandle(...pts[3],"bezier-end","#38bdf8");
+        return;
+      }
+      if(isArc){
+        const x1=nums[0],y1=nums[1],rx=Math.abs(nums[2]),ry=Math.abs(nums[3]),x2=nums[nums.length-2],y2=nums[nums.length-1];
+        const mx=(x1+x2)/2,my=(y1+y2)/2;
+        addHandle(x1,y1,"arc-start","#38bdf8");
+        addHandle(x2,y2,"arc-end","#38bdf8");
+        addHandle(mx,my-Math.max(ry,rx),"arc-radius","#fbbf24");
+        return;
+      }
+      if(/^\s*M\s/i.test(d)&&/\bL\b/i.test(d)){
+        const pts=[];const re=/(-?(?:\d+\.?\d*|\.\d+))[,\s]+(-?(?:\d+\.?\d*|\.\d+))/g;let m;
+        while((m=re.exec(d)))pts.push([Number(m[1]),Number(m[2])]);
+        pts.forEach((pt,i)=>addHandle(...pt,"path-point-"+i,i===0||i===pts.length-1?"#38bdf8":"#fbbf24"));
+        return;
+      }
+    }
+    const pad=2,x=b.x-pad,y=b.y-pad,w=Math.max(1,b.width+pad*2),h=Math.max(1,b.height+pad*2);
+    selectionUI.append(make("rect",{x,y,width:w,height:h,fill:"none",stroke:"#64748b","stroke-width":.8,"stroke-dasharray":"3 3","pointer-events":"none"}));
     const pts={nw:[x,y],n:[x+w/2,y],ne:[x+w,y],e:[x+w,y+h/2],se:[x+w,y+h],s:[x+w/2,y+h],sw:[x,y+h],w:[x,y+h/2]};
     for(const name of handleNames)addHandle(...pts[name],name);
   }
@@ -142,18 +171,37 @@
     if(handle&&selected){e.preventDefault();e.stopPropagation();const b=selected.getBBox(),p=point(e);handleDrag={name:handle.dataset.handle,origin:p,box:b,tag:selected.tagName.toLowerCase(),attrs:[...selected.attributes].map(a=>[a.name,a.value])};snapshot();canvas.setPointerCapture(e.pointerId);return;}
     const hit=topShape(e.target);if(hit){selectShape(hit);return;}e.preventDefault();snapshot();start=point(e);canvas.setPointerCapture(e.pointerId);if(tool==="pen"||tool==="path"||tool==="cutout"){drawing=make("path",{...strokeAttrs(),d:"M"+start.x+" "+start.y});drawing._points=[start];}else{const attrs=strokeAttrs();drawing=make(tool==="circle"?"circle":tool==="ellipse"?"ellipse":tool==="polygon"?"polygon":tool==="line"?"line":tool==="rect"?"rect":"path",attrs);}layer.append(drawing);});
   canvas.addEventListener("pointermove",e=>{
-    if(handleDrag&&selected){const p=point(e),d=handleDrag,dx=p.x-d.origin.x,dy=p.y-d.origin.y,tag=d.tag;
+    if(handleDrag&&selected){
+      const p=point(e),d=handleDrag,dx=p.x-d.origin.x,dy=p.y-d.origin.y,tag=d.tag;
+      const a=Object.fromEntries(d.attrs);
+      const num=k=>Number(a[k]||0);
       if(d.name==="line-start"||d.name==="line-end"){
-        const suffix=d.name==="line-start"?"1":"2";
-        selected.setAttribute("x"+suffix,Number(selected.getAttribute("x"+suffix))+dx);
-        selected.setAttribute("y"+suffix,Number(selected.getAttribute("y"+suffix))+dy);
+        const n=d.name==="line-start"?"1":"2";
+        selected.setAttribute("x"+n,num("x"+n)+dx);selected.setAttribute("y"+n,num("y"+n)+dy);
       }else if(d.name==="circle-radius"){
-        const cx=Number(selected.getAttribute("cx")),cy=Number(selected.getAttribute("cy"));
-        selected.setAttribute("r",Math.max(2,Math.hypot(p.x-cx,p.y-cy)));
+        selected.setAttribute("r",Math.max(2,Math.hypot(p.x-num("cx"),p.y-num("cy"))));
       }else if(d.name==="ellipse-rx"){
-        selected.setAttribute("rx",Math.max(2,Math.abs(p.x-Number(selected.getAttribute("cx")))));
+        selected.setAttribute("rx",Math.max(2,Math.abs(p.x-num("cx"))));
       }else if(d.name==="ellipse-ry"){
-        selected.setAttribute("ry",Math.max(2,Math.abs(p.y-Number(selected.getAttribute("cy")))));
+        selected.setAttribute("ry",Math.max(2,Math.abs(p.y-num("cy"))));
+      }else if(tag==="path"&&/^bezier-/.test(d.name)){
+        const v=(a.d||"").match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi)?.map(Number)||[];
+        if(v.length>=8){
+          const idx={"bezier-start":0,"bezier-control-1":2,"bezier-control-2":4,"bezier-end":6}[d.name];
+          v[idx]+=dx;v[idx+1]+=dy;
+          selected.setAttribute("d",`M ${v[0]} ${v[1]} C ${v[2]} ${v[3]} ${v[4]} ${v[5]} ${v[6]} ${v[7]}`);
+        }
+      }else if(tag==="path"&&/^arc-/.test(d.name)){
+        const v=(a.d||"").match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi)?.map(Number)||[];
+        if(v.length>=7){
+          const x1=v[0],y1=v[1],rx=Math.abs(v[2]),ry=Math.abs(v[3]),x2=v[v.length-2],y2=v[v.length-1];
+          if(d.name==="arc-start")selected.setAttribute("d",`M ${x1+dx} ${y1+dy} A ${rx} ${ry} ${v[4]} ${v[5]} ${v[6]} ${x2} ${y2}`);
+          else if(d.name==="arc-end")selected.setAttribute("d",`M ${x1} ${y1} A ${rx} ${ry} ${v[4]} ${v[5]} ${v[6]} ${x2+dx} ${y2+dy}`);
+          else selected.setAttribute("d",`M ${x1} ${y1} A ${Math.max(2,rx-dy)} ${Math.max(2,ry-dy)} ${v[4]} ${v[5]} ${v[6]} ${x2} ${y2}`);
+        }
+      }else if(tag==="path"&&d.name.startsWith("path-point-")){
+        const idx=Number(d.name.slice(11)),v=(a.d||"").match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi)?.map(Number)||[];
+        if(idx>=0&&idx<v.length/2){v[idx*2]+=dx;v[idx*2+1]+=dy;selected.setAttribute("d","M "+v.slice(0,2).join(" ")+" L "+Array.from({length:(v.length/2)-1},(_,i)=>v.slice((i+1)*2,(i+2)*2).join(" ")).join(" L "));}
       }else{
         let x=d.box.x,y=d.box.y,w=d.box.width,h=d.box.height;
         if(d.name.includes("w")){x+=dx;w-=dx;}if(d.name.includes("e"))w+=dx;if(d.name.includes("n")){y+=dy;h-=dy;}if(d.name.includes("s"))h+=dy;
