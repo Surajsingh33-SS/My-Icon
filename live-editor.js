@@ -83,7 +83,7 @@
   function cloneGeometry(value){return value?JSON.parse(JSON.stringify(value)):null;}
   function fmt(n){return Number(Number(n).toFixed(3));}
   function polygonVertices(el){
-    const raw=(el?.getAttribute("points")||"").trim().split(/[\\s,]+/).map(Number),vertices=[];
+    const raw=(el?.getAttribute("points")||"").trim().split(/[\s,]+/).map(Number),vertices=[];
     for(let i=0;i+1<raw.length;i+=2)vertices.push({x:raw[i],y:raw[i+1]});
     return vertices;
   }
@@ -305,7 +305,9 @@
   function syncOutputs(){$("stroke-width-value").textContent=controls.strokeWidth.value;$("duration-value").textContent=Number(controls.duration.value).toFixed(2).replace(/0+$/,"").replace(/\.$/,"")+"s";$("delay-value").textContent=Number(controls.delay.value)+"s";$("intensity-value").textContent=controls.intensity.value;}
   function selectShapes(elements,primary=elements[0]||null){
     selectedShapes=[...new Set(elements)].filter(el=>shapes.includes(el));
-    const nextSelected=selectedShapes.includes(primary)?primary:(selectedShapes[0]||null);\n    if(nextSelected!==selected)activeCornerIndex=null;\n    selected=nextSelected;
+    const nextSelected=selectedShapes.includes(primary)?primary:(selectedShapes[0]||null);
+    if(nextSelected!==selected)activeCornerIndex=null;
+    selected=nextSelected;
     layer.querySelectorAll("[data-shape]").forEach(el=>el.classList.toggle("selected",selectedShapes.includes(el)));
     drawSelectionHandles();$("selection-empty").hidden=!selected;$("selection-details").hidden=!selected;
     if(selected){
@@ -313,7 +315,11 @@
       const name=selected.dataset.name||tag;
       $("selected-name").textContent=selectedShapes.length>1?selectedShapes.length+" objects selected · "+name:name;
       inspector.sides.disabled=tag!=="polygon";inspector.sides.value=selected.dataset.sides||5;
-      inspector.width.value=Math.max(2,Math.round(box.width||100));inspector.height.value=Math.max(2,Math.round(box.height||100));\n      const angleField=$("polygon-corner-angle"),angleRow=$("polygon-corner-angle-row");\n      const showAngle=tag==="polygon"&&selectedShapes.length===1&&activeCornerIndex!==null&&polygonVertices(selected).length>activeCornerIndex;\n      if(angleRow)angleRow.hidden=!showAngle;\n      if(showAngle&&angleField)angleField.value=String(Math.round(polygonCornerAngle(polygonVertices(selected),activeCornerIndex)*10)/10);
+      inspector.width.value=Math.max(2,Math.round(box.width||100));inspector.height.value=Math.max(2,Math.round(box.height||100));
+      const angleField=$("polygon-corner-angle"),angleRow=$("polygon-corner-angle-row");
+      const showAngle=tag==="polygon"&&selectedShapes.length===1&&activeCornerIndex!==null&&polygonVertices(selected).length>activeCornerIndex;
+      if(angleRow)angleRow.hidden=!showAngle;
+      if(showAngle&&angleField)angleField.value=String(Math.round(polygonCornerAngle(polygonVertices(selected),activeCornerIndex)*10)/10);
       setValue(controls.fill,selected.getAttribute("fill")==="none"?"#ffffff":selected.getAttribute("fill")||"#ffffff");
       setValue(controls.stroke,selected.getAttribute("stroke")==="none"?"#ffffff":selected.getAttribute("stroke")||"#ffffff");
       controls.strokeWidth.value=selected.getAttribute("stroke-width")||3;
@@ -381,7 +387,8 @@
   canvas.addEventListener("dragover",e=>{if(e.dataTransfer.types.includes("text/plain")){e.preventDefault();e.dataTransfer.dropEffect="copy";canvasFrame.classList.add("drag-over");}});
   canvas.addEventListener("dragleave",e=>{if(!canvas.contains(e.relatedTarget))canvasFrame.classList.remove("drag-over");});
   canvas.addEventListener("drop",e=>{e.preventDefault();canvasFrame.classList.remove("drag-over");const type=e.dataTransfer.getData("text/plain");if(["rect","circle","ellipse","polygon","line","curve","bezier","ellipse-arc","path"].includes(type)){createDroppedShape(type,point(e));setTool("none");}});
-  [inspector.sides,inspector.width,inspector.height].forEach(input=>input.addEventListener("change",updateGeometry));\n  $("polygon-corner-angle")?.addEventListener("change",()=>{
+  [inspector.sides,inspector.width,inspector.height].forEach(input=>input.addEventListener("change",updateGeometry));
+  $("polygon-corner-angle")?.addEventListener("change",()=>{
     if(!selected||selected.tagName.toLowerCase()!=="polygon"||activeCornerIndex===null)return;
     const value=Number($("polygon-corner-angle").value);
     if(!Number.isFinite(value))return;
@@ -493,7 +500,8 @@
     if(handle&&selected&&selectedShapes.length===1){
       e.preventDefault();e.stopPropagation();
       const kind=handle.dataset.handleKind,action=handle.dataset.handleAction,geometry=cloneGeometry(readLiveGeometry(selected));
-      handleDrag={kind,action,origin:p,handleX:Number(handle.getAttribute("cx")),handleY:Number(handle.getAttribute("cy")),geometry,attrs:Object.fromEntries([...selected.attributes].map(attr=>[attr.name,attr.value])),box:selected.getBBox()};\n      handleDrag.didMove=false;handleDrag.snapshotTaken=false;
+      handleDrag={kind,action,origin:p,handleX:Number(handle.getAttribute("cx")),handleY:Number(handle.getAttribute("cy")),geometry,attrs:Object.fromEntries([...selected.attributes].map(attr=>[attr.name,attr.value])),box:selected.getBBox()};
+      handleDrag.didMove=false;handleDrag.snapshotTaken=false;
       if(kind==="curve"&&geometry){
         let pivot=null;if(action==="rotate-a")pivot=curvePoint(geometry,geometry.startAngle);else if(action==="rotate-b")pivot=curvePoint(geometry,geometry.endAngle);
         handleDrag.pivot=pivot;handleDrag.initialCursorAngle=pivot?Math.atan2(p.y-pivot.y,p.x-pivot.x):null;
@@ -533,7 +541,9 @@
     lastPointerClientX=e.clientX;lastPointerClientY=e.clientY;
     const p=point(e);
     if(handleDrag&&selected){
-      const d=handleDrag,dx=p.x-d.origin.x,dy=p.y-d.origin.y,a=d.attrs,g=cloneGeometry(d.geometry);\n      if(!d.didMove&&Math.hypot(dx,dy)<2)return;\n      if(!d.didMove){d.didMove=true;if(!d.snapshotTaken){snapshot();d.snapshotTaken=true;}}
+      const d=handleDrag,dx=p.x-d.origin.x,dy=p.y-d.origin.y,a=d.attrs,g=cloneGeometry(d.geometry);
+      if(!d.didMove&&Math.hypot(dx,dy)<2)return;
+      if(!d.didMove){d.didMove=true;if(!d.snapshotTaken){snapshot();d.snapshotTaken=true;}}
       const n=k=>Number(a[k]||0);
       if(d.kind==="line"){
         const suffix=d.action==="start"?"1":"2";
