@@ -192,3 +192,14 @@ button{color:inherit}
 .properties-panel .timeline-actions label{justify-content:space-between;gap:5px;min-width:0}
 .properties-panel .timeline-actions input{width:58px;max-width:58px}
 @media(max-width:760px){.properties-panel > .timeline-toolbar{margin:10px;padding:10px}.properties-panel .timeline-actions{grid-template-columns:1fr 1fr}}
+
+/* Canvas navigation controls sit beside the canvas; the timeline scrubber shares the footer row. */
+.canvas-workspace{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:12px}
+.canvas-workspace .canvas-frame{width:min(576px,calc(100% - 64px),min(66vh,66vw));flex:0 1 auto}
+.canvas-workspace .canvas-side-toolbar{margin:0;display:flex;flex-direction:column;align-self:center;flex:none}
+.canvas-workspace .sidebar-canvas-controls{display:flex;flex-direction:column;grid-template:none;justify-items:initial;padding:9px 6px;gap:7px}
+.canvas-workspace .sidebar-canvas-controls .toolbar-divider{width:22px;height:1px;margin:3px 0}
+.canvas-workspace .sidebar-canvas-controls .float-zoom-level{grid-column:auto}
+.canvas-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.canvas-footer .timeline-scrubber{flex:1 1 180px;width:auto;min-width:80px;max-width:460px;margin:0 8px}
+@media(max-width:760px){.canvas-workspace{gap:7px;padding:10px}.canvas-workspace .canvas-frame{width:min(480px,calc(100% - 44px),min(60vh,60vw))}.canvas-workspace .sidebar-canvas-controls{display:flex;flex-direction:column;gap:5px;padding:6px 4px}.canvas-footer{flex-wrap:wrap;padding:9px 12px}.canvas-footer .timeline-scrubber{order:3;flex:1 1 100%;max-width:none;margin:4px 0 0}}
