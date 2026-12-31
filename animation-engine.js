@@ -24,15 +24,16 @@ function uniqueFrames(frames){
  if(result.length===1)result.push({...result[0],offset:1});return result;
 }
 function buildTransformFrames(compiled,base){
- const state={x:0,y:0,rotation:0,scaleX:1,scaleY:1},frames=[{transform:transformValue(base,state),offset:0}],add=(time,next)=>frames.push({transform:transformValue(base,next),offset:compiled.totalMs?clamp(time/compiled.totalMs,0,1):0});
+ const state={x:0,y:0,rotation:0,scaleX:1,scaleY:1},frames=[{transform:transformValue(base,state),offset:0}];
+ const add=(time,next,easing)=>{const frame={transform:transformValue(base,next),offset:compiled.totalMs?clamp(time/compiled.totalMs,0,1):0};if(easing)frame.easing=easing;frames.push(frame);};
  for(const step of compiled.steps){
-  const start=step.startMs,end=step.endMs,d=step.durationMs;add(start,state);
+  const start=step.startMs,end=step.endMs,d=step.durationMs;add(start,state,step.easing);
   if(step.type==="spin"){state.rotation+=360;add(end,state);}
-  else if(step.type==="recoil"){add(start+d*.5,{...state,x:state.x+step.amount,y:state.y-step.amount*.25});add(end,state);}
-  else if(step.type==="pulse"){add(start+d*.5,{...state,scaleX:state.scaleX*1.12,scaleY:state.scaleY*1.12});add(end,state);}
-  else if(step.type==="alarm-ring"){[0,.2,.4,.6,.8,1].forEach((p,i)=>add(start+d*p,{...state,rotation:state.rotation+[0,step.amount*.45,-step.amount*.45,step.amount*.35,-step.amount*.35,0][i]}));}
-  else if(step.type==="coin-flip"){add(start+d*.5,{...state,scaleX:state.scaleX*.08});add(end,state);}
-  else add(end,state);
+  else if(step.type==="recoil"){add(start+d*.5,{...state,x:state.x+step.amount,y:state.y-step.amount*.25},step.easing);add(end,state,step.easing);}
+  else if(step.type==="pulse"){add(start+d*.5,{...state,scaleX:state.scaleX*1.12,scaleY:state.scaleY*1.12},step.easing);add(end,state,step.easing);}
+  else if(step.type==="alarm-ring"){[0,.2,.4,.6,.8,1].forEach((p,i)=>add(start+d*p,{...state,rotation:state.rotation+[0,step.amount*.45,-step.amount*.45,step.amount*.35,-step.amount*.35,0][i]},step.easing));}
+  else if(step.type==="coin-flip"){add(start+d*.5,{...state,scaleX:state.scaleX*.08},step.easing);add(end,state,step.easing);}
+  else add(end,state,step.easing);
  }
  add(compiled.totalMs,state);return uniqueFrames(frames);
 }
@@ -48,7 +49,7 @@ function play(element,value){
  if(compiled.steps.some(s=>s.type!=="draw")){element.style.transformBox="fill-box";element.style.transformOrigin="center";animations.push(element.animate(buildTransformFrames(compiled,base),{duration:compiled.totalMs,iterations:compiled.iterations,easing:"linear",fill:"both"}));}
  const draw=compiled.steps.find(s=>s.type==="draw"),restore={strokeDasharray:element.style.strokeDasharray,strokeDashoffset:element.style.strokeDashoffset};
  if(draw&&typeof element.getTotalLength==="function"){
-  try{const length=element.getTotalLength();if(Number.isFinite(length)&&length>0){element.style.strokeDasharray=String(length);const start=draw.startMs/compiled.totalMs,end=draw.endMs/compiled.totalMs;const frames=uniqueFrames([{strokeDashoffset:length,offset:0},{strokeDashoffset:length,offset:start},{strokeDashoffset:0,offset:end},{strokeDashoffset:0,offset:1}]);animations.push(element.animate(frames,{duration:compiled.totalMs,iterations:compiled.iterations,easing:"linear",fill:"both"}));}}catch{}
+  try{const length=element.getTotalLength();if(Number.isFinite(length)&&length>0){element.style.strokeDasharray=String(length);const start=draw.startMs/compiled.totalMs,end=draw.endMs/compiled.totalMs;const frames=uniqueFrames([{strokeDashoffset:length,offset:0},{strokeDashoffset:length,offset:start,easing:draw.easing},{strokeDashoffset:0,offset:end,easing:draw.easing},{strokeDashoffset:0,offset:1}]);animations.push(element.animate(frames,{duration:compiled.totalMs,iterations:compiled.iterations,easing:"linear",fill:"both"}));}}catch{}
  }
  const record={animations,restore};active.set(element,record);animations.forEach(a=>a.play());return record;
 }
@@ -65,15 +66,17 @@ function appendSvgAnimations(element,value){
  const add=(tag,attrs)=>{const node=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>node.setAttribute(k,String(v)));element.append(node);};
  const box=(()=>{try{return element.getBBox();}catch{return{x:0,y:0,width:0,height:0};}})(),cx=box.x+box.width/2,cy=box.y+box.height/2;
  for(const s of c.steps){
-  const start=s.startMs/c.totalMs,end=s.endMs/c.totalMs,mid=(start+end)/2,a=s.amount,common={attributeName:"transform",begin:"0s",dur,repeatCount:repeat,fill:"freeze",additive:"sum"};
-  if(s.type==="spin")add("animateTransform",{...common,type:"rotate",values:"0 "+cx+" "+cy+";0 "+cx+" "+cy+";360 "+cx+" "+cy+";360 "+cx+" "+cy,keyTimes:"0;"+start+";"+end+";1"});
-  else if(s.type==="recoil")add("animateTransform",{...common,type:"translate",values:"0 0;0 0;"+a+" "+(-a*.25)+";0 0;0 0",keyTimes:"0;"+start+";"+mid+";"+end+";1"});
-  else if(s.type==="pulse")add("animateTransform",{...common,type:"scale",values:"1;1;1.12;1;1",keyTimes:"0;"+start+";"+mid+";"+end+";1"});
+  const start=s.startMs/c.totalMs,end=s.endMs/c.totalMs,mid=(start+end)/2,a=s.amount;
+  const spline=s.easing==="ease-in"?"0.42 0 1 1":s.easing==="ease-out"?"0 0 0.58 1":s.easing==="ease-in-out"?"0.42 0 0.58 1":"0 0 1 1";
+  const common={attributeName:"transform",begin:"0s",dur,repeatCount:repeat,fill:"freeze",additive:"sum",calcMode:"spline"};
+  if(s.type==="spin")add("animateTransform",{...common,type:"rotate",values:"0 "+cx+" "+cy+";0 "+cx+" "+cy+";360 "+cx+" "+cy+";360 "+cx+" "+cy,keyTimes:"0;"+start+";"+end+";1",keySplines:"0 0 1 1;"+spline+";0 0 1 1"});
+  else if(s.type==="recoil")add("animateTransform",{...common,type:"translate",values:"0 0;0 0;"+a+" "+(-a*.25)+";0 0;0 0",keyTimes:"0;"+start+";"+mid+";"+end+";1",keySplines:"0 0 1 1;"+spline+";"+spline+";0 0 1 1"});
+  else if(s.type==="pulse")add("animateTransform",{...common,type:"scale",values:"1;1;1.12;1;1",keyTimes:"0;"+start+";"+mid+";"+end+";1",keySplines:"0 0 1 1;"+spline+";"+spline+";0 0 1 1"});
   else if(s.type==="alarm-ring"){
    const points=[0,.2,.4,.6,.8,1],angles=[0,a*.45,-a*.45,a*.35,-a*.35,0],keys=[0,start,...points.slice(1,-1).map(p=>start+(end-start)*p),end,1],values=[angles[0],...angles,angles[angles.length-1]].map(v=>v+" "+cx+" "+cy);
-   add("animateTransform",{...common,type:"rotate",values:values.join(";"),keyTimes:keys.join(";")});
-  }else if(s.type==="coin-flip")add("animateTransform",{...common,type:"scale",values:"1 1;1 1;.08 1;1 1;1 1",keyTimes:"0;"+start+";"+mid+";"+end+";1"});
-  else if(s.type==="draw"&&typeof element.getTotalLength==="function"){try{const length=element.getTotalLength();if(Number.isFinite(length)&&length>0){element.setAttribute("stroke-dasharray",String(length));element.setAttribute("stroke-dashoffset",String(length));add("animate",{attributeName:"stroke-dashoffset",begin:"0s",dur,values:length+";"+length+";0;0",keyTimes:"0;"+start+";"+end+";1",repeatCount:repeat,fill:"freeze"});}}catch{}}
+   add("animateTransform",{...common,type:"rotate",values:values.join(";"),keyTimes:keys.join(";"),keySplines:["0 0 1 1",spline,spline,spline,spline,spline,"0 0 1 1"].join(";")});
+  }else if(s.type==="coin-flip")add("animateTransform",{...common,type:"scale",values:"1 1;1 1;.08 1;1 1;1 1",keyTimes:"0;"+start+";"+mid+";"+end+";1",keySplines:"0 0 1 1;"+spline+";"+spline+";0 0 1 1"});
+  else if(s.type==="draw"&&typeof element.getTotalLength==="function"){try{const length=element.getTotalLength();if(Number.isFinite(length)&&length>0){element.setAttribute("stroke-dasharray",String(length));element.setAttribute("stroke-dashoffset",String(length));add("animate",{attributeName:"stroke-dashoffset",begin:"0s",dur,values:length+";"+length+";0;0",keyTimes:"0;"+start+";"+end+";1",keySplines:"0 0 1 1;"+spline+";0 0 1 1",calcMode:"spline",repeatCount:repeat,fill:"freeze"});}}catch{}}
  }
 }
 return Object.freeze({version:3,normalizeRecipe,appendStep,compileRecipe,play,stop,pauseAll,resume,resumeAll,appendSvgAnimations});
