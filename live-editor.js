@@ -6,7 +6,7 @@
   const inspector={sides:$("polygon-sides"),width:$("shape-width"),height:$("shape-height")};
   const shapes=[]; let selectedShapes=[];
   let tool="select",selected=null,drawing=null,start=null,sequence=0,paintIndex=0,previewing=true,undoStack=[],redoStack=[],copiedShapes=[];
-  let marqueeDrag=null,panDrag=null,spaceDown=false,zoomLevel=1,viewX=0,viewY=0;
+  let marqueeDrag=null,panDrag=null,spaceDown=false,zoomLevel=1,viewX=0,viewY=0,lastEmptyTap=null;
   const allowed=new Set(["g","path","rect","circle","ellipse","line","polyline","polygon"]);
   const make=(tag,attrs={})=>{const el=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,String(v)));return el;};
   const guides=make("g",{id:"editor-guides","pointer-events":"none"});
@@ -433,6 +433,7 @@
     marqueeLayer.style.display="block";if(!e.shiftKey)selectShape(null);
   }
   canvas.addEventListener("pointerdown",e=>{
+    lastPointerClientX=e.clientX;lastPointerClientY=e.clientY;
     const p=point(e);
     if(e.button===1||(spaceDown&&e.button===0)){
       e.preventDefault();panDrag={clientX:e.clientX,clientY:e.clientY,viewX,viewY};canvas.setPointerCapture(e.pointerId);return;
@@ -456,7 +457,18 @@
       const targets=selectedShapes.includes(hit)?[...selectedShapes]:[hit];
       e.preventDefault();snapshot();bodyDrag={origin:p,items:targets.map(snapshotShape)};canvas.setPointerCapture(e.pointerId);return;
     }
-    if(tool==="select"||e.shiftKey){e.preventDefault();beginMarquee(e,p);canvas.setPointerCapture(e.pointerId);return;}
+    const now=performance.now();
+    if(lastEmptyTap&&now-lastEmptyTap.time<450&&Math.hypot(e.clientX-lastEmptyTap.clientX,e.clientY-lastEmptyTap.clientY)<22){
+      const accidentalShape=lastEmptyTap.shape;
+      lastEmptyTap=null;
+      if(accidentalShape&&accidentalShape.isConnected){
+        const index=shapes.indexOf(accidentalShape);if(index>=0)shapes.splice(index,1);
+        accidentalShape.remove();updateCount();
+      }
+      e.preventDefault();beginMarquee(e,p);canvas.setPointerCapture(e.pointerId);return;
+    }
+    if(tool==="select"||e.shiftKey){lastEmptyTap=null;e.preventDefault();beginMarquee(e,p);canvas.setPointerCapture(e.pointerId);return;}
+    lastEmptyTap=null;
     e.preventDefault();snapshot();start=p;canvas.setPointerCapture(e.pointerId);
     if(tool==="pen"||tool==="path"||tool==="cutout"){
       drawing=make("path",{...strokeAttrs(),d:"M"+start.x+" "+start.y});drawing._points=[{x:start.x,y:start.y}];
@@ -465,7 +477,9 @@
     }
     layer.append(drawing);
   });
+  let lastPointerClientX=0,lastPointerClientY=0;
   canvas.addEventListener("pointermove",e=>{
+    lastPointerClientX=e.clientX;lastPointerClientY=e.clientY;
     const p=point(e);
     if(handleDrag&&selected){
       const d=handleDrag,dx=p.x-d.origin.x,dy=p.y-d.origin.y,a=d.attrs,g=cloneGeometry(d.geometry);
@@ -605,6 +619,7 @@
     let box;try{box=el.getBBox();}catch{box={width:0,height:0};}
     if(box.width<2&&box.height<2){el.remove();return;}
     register(el,tool==="bezier"?"Bezier Curve "+(++sequence):tool==="ellipse-arc"?"Ellipse Arc "+(++sequence):tool[0].toUpperCase()+tool.slice(1)+" "+(++sequence));
+    lastEmptyTap={time:performance.now(),clientX:lastPointerClientX,clientY:lastPointerClientY,shape:el};
     selectShape(el);updateCount();$("editor-status").textContent="Unsaved changes";
   }
   canvas.addEventListener("pointerup",finish);canvas.addEventListener("pointercancel",finish);
