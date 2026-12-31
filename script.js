@@ -13751,6 +13751,10 @@ function getSelectedFinishCategories() {
     });
 
     updateGallerySpaceUI();
+    // Allow the isolated Live Editor to return directly to its own gallery.
+    if (window.location.hash === "#live-icons") {
+        switchHomeView("live-icons");
+    }
 
     function renderManagementTable() {
         const spaceProjects = activeGallerySpace === "official"
@@ -14298,6 +14302,11 @@ if (finishCategoryManuallyChanged) {
 
     // Create in the Gallery space currently being viewed; never silently cross-save.
     homeEditButton?.addEventListener("click", () => {
+        const liveIconsView = document.getElementById("home-view-live-icons");
+        if (liveIconsView?.classList.contains("active")) {
+            window.location.href = "live-editor.html";
+            return;
+        }
         closeProjectPreview();
         startNewProjectInActiveGallery();
     });
